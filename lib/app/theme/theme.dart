@@ -28,11 +28,11 @@ ThemeData companionTheme(Brightness brightness) {
         borderRadius: BorderRadius.circular(9),
         borderSide: BorderSide(color: colors.outlineVariant),
       ),
-      contentPadding: const EdgeInsets.all(16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(100, 46),
+        minimumSize: const Size(92, 42),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       ),
     ),

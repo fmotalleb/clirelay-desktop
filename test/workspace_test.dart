@@ -185,6 +185,24 @@ void main() {
 
         await tap(find.text('Skip setup'));
         expectSameWorkspace();
+        final user = find.descendant(of: sidebar, matching: find.text('Alice'));
+        final signOut = find.byTooltip('Sign out');
+        void expectAccountRow(String status) {
+          final name = tester.getCenter(user);
+          final indicator = tester.getCenter(find.byTooltip(status));
+          final button = tester.getCenter(signOut);
+          expect(indicator.dx, lessThan(name.dx));
+          expect(name.dx, lessThan(button.dx));
+          expect(indicator.dy, closeTo(name.dy, 1));
+          expect(button.dy, closeTo(name.dy, 1));
+        }
+
+        if (width >= 920) {
+          expectAccountRow('Connected');
+        } else {
+          expect(user, findsNothing);
+          expect(signOut, findsOneWidget);
+        }
         expect(find.text('No account limits reported'), findsOneWidget);
         expect(find.text('Selected API key  ·  first'), findsOneWidget);
         when(portal.summary).thenAnswer(
@@ -199,7 +217,10 @@ void main() {
         await tap(find.byTooltip('Refresh now'));
         expect(find.textContaining('Stale data'), findsOneWidget);
         if (width >= 920) {
+          expectAccountRow('Check connection');
           await tap(find.byTooltip('Toggle sidebar'));
+          expect(user, findsNothing);
+          expect(signOut, findsOneWidget);
         }
         await tester.tap(find.byTooltip('API Keys'));
         await tester.pump();

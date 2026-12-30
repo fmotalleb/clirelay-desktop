@@ -33,7 +33,7 @@ class Dashboard extends StatelessWidget {
     ], title: 'Selected API key${selected == null ? '' : '  ·  $selected'}');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
+      spacing: 12,
       children: [
         if (state.stale)
           const Notice('Stale data · showing the last saved snapshot'),
@@ -72,7 +72,7 @@ class Limits extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 14,
+    spacing: 10,
     children: [
       if (values.isEmpty) const Text('No limits reported'),
       for (final bucket in values) QuotaLine(bucket, now, threshold),
@@ -107,13 +107,13 @@ class QuotaLine extends StatelessWidget {
       children: [
         if (hero)
           SizedBox(
-            width: 148,
+            width: 124,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
                 b.percent,
-                style: theme.textTheme.displayLarge?.copyWith(
+                style: theme.textTheme.displayMedium?.copyWith(
                   color: color,
                   fontWeight: FontWeight.bold,
                 ),
@@ -123,7 +123,7 @@ class QuotaLine extends StatelessWidget {
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 7,
+            spacing: 5,
             children: [
               Text(
                 '${b.label}${b.ruleId == null ? '' : '  /  Rule ${b.ruleId}'}',

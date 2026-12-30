@@ -373,10 +373,10 @@ class _WorkspaceState extends State<Workspace> {
             constraints: const BoxConstraints(maxWidth: 1130),
             child: SingleChildScrollView(
               key: ValueKey((destination, focusKey)),
-              padding: EdgeInsets.all(narrow ? 20 : 32),
+              padding: EdgeInsets.all(narrow ? 16 : 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 18,
+                spacing: 12,
                 children: [
                   if (destination != null)
                     Row(
@@ -384,7 +384,7 @@ class _WorkspaceState extends State<Workspace> {
                         Expanded(
                           child: Text(
                             destination.label,
-                            style: theme.textTheme.headlineMedium?.copyWith(
+                            style: theme.textTheme.headlineSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
