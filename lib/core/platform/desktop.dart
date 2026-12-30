@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:dbus/dbus.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:window_manager/legacy.dart';
 import 'package:tray_manager/legacy.dart';
 import 'package:local_notifier/local_notifier.dart';
@@ -24,6 +25,19 @@ abstract interface class Desktop implements Startup {
 }
 
 class NativeDesktop with WindowListener, TrayListener implements Desktop {
+  NativeDesktop({WindowManager? window, TrayManager? tray, bool? windows})
+    : _window = window ?? windowManager,
+      _tray = tray ?? trayManager,
+      _windows = windows ?? Platform.isWindows;
+
+  final WindowManager _window;
+  final TrayManager _tray;
+  final bool _windows;
+  static const _channel = MethodChannel(
+    'dev.fmotalleb.clirelay_companion/window',
+  );
+  bool _quitting = false;
+
   final _commands = StreamController<String>.broadcast();
   @override
   Stream<String> get commands => _commands.stream;
@@ -48,10 +62,10 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
   }
 
   Future<bool> _supported() async {
-    if (!trayManager.isSupported) {
+    if (!_tray.isSupported) {
       return false;
     }
-    if (!Platform.isLinux) {
+    if (_windows || !Platform.isLinux) {
       return true;
     }
     final bus = DBusClient.session();
@@ -76,33 +90,35 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
   }
 
   Future<void> init(Preferences prefs) async {
-    await windowManager.ensureInitialized();
-    windowManager.addListener(this);
-    trayManager.addListener(this);
-    await windowManager.setMinimumSize(const Size(700, 560));
+    await _window.ensureInitialized();
+    if (!_windows) {
+      _window.addListener(this);
+    }
+    _tray.addListener(this);
+    await _window.setMinimumSize(const Size(700, 560));
     await update(null, prefs);
   }
 
   @override
   Future<void> minimize() async {
     if (_hide && await _supported()) {
-      await windowManager.hide();
+      await _window.hide();
     } else {
-      await windowManager.minimize();
+      await _window.minimize();
     }
   }
 
   Future<void> open([String action = 'overview']) async {
-    await windowManager.show();
-    await windowManager.restore();
-    await windowManager.focus();
+    await _window.show();
+    await _window.restore();
+    await _window.focus();
     _commands.add(action);
   }
 
   @override
   void onWindowClose() async {
     if (_hide && await _supported()) {
-      await windowManager.hide();
+      await _window.hide();
     } else {
       await quit();
     }
@@ -111,7 +127,7 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
   @override
   void onTrayIconMouseDown() => open();
   @override
-  void onTrayIconRightMouseDown() => trayManager.popUpContextMenu();
+  void onTrayIconRightMouseDown() => _tray.popUpContextMenu();
   @override
   void onTrayMenuItemClick(MenuItem menuItem) {
     switch (menuItem.key) {
@@ -124,11 +140,25 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
     }
   }
 
+  Future<void> _setCloseToTray(bool enabled) async {
+    if (_windows) {
+      await _channel.invokeMethod<void>('setCloseToTray', enabled);
+    } else {
+      await _window.setPreventClose(enabled);
+    }
+  }
+
   @override
   Future<void> quit() async {
-    await windowManager.setPreventClose(false);
-    await trayManager.destroy();
-    await windowManager.destroy();
+    if (_quitting) return;
+    _quitting = true;
+    await _pending;
+    await _setCloseToTray(false);
+    try {
+      await _tray.destroy();
+    } finally {
+      await _window.destroy();
+    }
   }
 
   Future<void> _pending = Future.value();
@@ -136,6 +166,7 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
   Future<void> update(QuotaState? state, Preferences prefs) =>
       _pending = _pending.then((_) => _update(state, prefs));
   Future<void> _update(QuotaState? state, Preferences prefs) async {
+    if (_quitting) return;
     final snap = state?.snapshot;
     final main = snap?.primary;
     final icon = state == null
@@ -157,11 +188,10 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
     try {
       available = await _supported();
       if (available) {
-        await trayManager.setIcon(
-          'assets/$icon.${Platform.isWindows ? 'ico' : 'png'}',
-        );
-        await trayManager.setToolTip('CLIRelay   ·   $label');
-        await trayManager.setContextMenu(
+        // The native image loader decodes pixels and builds the Windows HICON.
+        await _tray.setIcon('assets/$icon.png');
+        await _tray.setToolTip('CLIRelay   ·   $label');
+        await _tray.setContextMenu(
           Menu(
             items: [
               MenuItem(label: label, disabled: true),
@@ -191,16 +221,22 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
             ],
           ),
         );
-        available = trayManager.trayIcon?.isVisible() ?? false;
+        // Explorer may keep a registered icon in the overflow area where
+        // querying its screen rectangle (isVisible) fails.
+        final trayIcon = _tray.trayIcon;
+        available =
+            trayIcon != null &&
+            (_windows ? trayIcon.setVisible(true) : trayIcon.isVisible());
       }
     } catch (_) {
       available = false;
     }
     final wasHidden = _hide;
-    _hide = available && prefs.monitor && prefs.tray && state != null;
-    await windowManager.setPreventClose(_hide);
+    _hide =
+        available && prefs.monitor && prefs.tray && (_windows || state != null);
+    await _setCloseToTray(_hide);
     if (wasHidden && !_hide) {
-      await windowManager.show();
+      await _window.show();
     }
   }
 

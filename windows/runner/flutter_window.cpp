@@ -1,6 +1,10 @@
 #include "flutter_window.h"
 
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
+#include <variant>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -25,6 +29,26 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+
+  flutter::MethodChannel<> window_channel(
+      flutter_controller_->engine()->messenger(),
+      "dev.fmotalleb.clirelay_companion/window",
+      &flutter::StandardMethodCodec::GetInstance());
+  window_channel.SetMethodCallHandler(
+      [this](const auto& call, auto result) {
+        if (call.method_name() != "setCloseToTray") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* enabled = std::get_if<bool>(call.arguments());
+        if (!enabled) {
+          result->Error("invalid_argument", "Expected a boolean");
+          return;
+        }
+        close_to_tray_ = *enabled;
+        result->Success();
+      });
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -51,6 +75,13 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Raw WM_CLOSE cannot be vetoed by the window_manager listener. Consume
+  // it before Flutter or DefWindowProc can destroy the main window.
+  if (message == WM_CLOSE && close_to_tray_) {
+    ShowWindow(hwnd, SW_HIDE);
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

@@ -10,7 +10,7 @@ A Flutter desktop client for CLIRelay portal users on Linux and Windows. Compani
 4. Set the monitoring interval, alert threshold, login and tray preferences. Defaults are five minutes and 15%. The Overview shows the lowest remaining account allowance, including account model rules. Key limits appear separately. Missing reset times mean the server supplied no countdown.
 5. Use **Activity** to review recovery, configuration, update and notification events. Use **Quit Companion** in Settings or **Quit** in the tray to stop monitoring.
 
-Closing the window hides it only while monitoring and tray preferences are enabled and the desktop reports a tray. On Linux a StatusNotifier host is required, for example the GNOME AppIndicator extension. Without one, minimize to the taskbar to keep monitoring. Launching again activates the existing window on a normal desktop session. Notifications depend on OS permissions and desktop support for actions.
+With **Background monitoring** and **Minimize to tray on close** enabled, closing the window hides it if the tray is available. On Windows, click the CLIRelay icon in the notification area to reopen the window. Check the hidden icons menu if needed. Right-click the icon and choose **Quit** to stop Companion. On Linux a StatusNotifier host is required, for example the GNOME AppIndicator extension. Without one, minimize to the taskbar to keep monitoring. Launching again activates the existing window on a normal desktop session. Notifications depend on OS permissions and desktop support for actions.
 
 ## Updates
 
