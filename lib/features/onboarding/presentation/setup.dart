@@ -1,3 +1,5 @@
+import '../../settings/presentation/settings.dart';
+import '../../settings/presentation/settings_bloc.dart';
 import '../../codex/presentation/page.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -22,12 +24,16 @@ class _SetupState extends State<Setup> {
   int step = 0;
   @override
   Widget build(BuildContext context) {
+    final prefs = context.watch<SettingsBloc>().state;
     final q = context.watch<QuotaBloc>().state;
     final key = context.watch<KeysBloc>().state.id;
     const labels = [
       'Verify account',
       'Select an API key',
       'Optional Codex integration',
+      'Monitoring',
+      'Notification threshold',
+      'Startup preferences',
       'Setup summary',
     ];
     return Column(
@@ -54,8 +60,14 @@ class _SetupState extends State<Setup> {
           ]),
         if (step == 1) KeysPage(widget.now),
         if (step == 2) CodexPage(widget.account.base),
+        if (step == 3) const MonitoringPanel(),
+        if (step == 4) const NotificationPanel(),
+        if (step == 5) const Panel([StartupOptions()]),
         if (step == labels.length - 1)
           Panel([
+            Text(
+              'Monitoring   ${prefs.monitor ? '${prefs.minutes} min' : 'Off'}   ·   Threshold ${prefs.threshold}%   ·   Start at login ${prefs.startup ? 'on' : 'off'}',
+            ),
             Text('Account   ${widget.account.username}'),
             Text('Key   ${key ?? 'None selected'}'),
           ]),

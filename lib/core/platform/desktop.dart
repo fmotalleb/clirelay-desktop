@@ -19,6 +19,7 @@ abstract interface class Desktop implements Startup {
   Future<void> update(QuotaState? state, Preferences prefs);
   Future<void> notify(String message, String target);
   Future<void> quit();
+  Future<void> minimize();
   bool get available;
 }
 
@@ -82,6 +83,7 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
     await update(null, prefs);
   }
 
+  @override
   Future<void> minimize() async {
     if (_hide && await _supported()) {
       await windowManager.hide();

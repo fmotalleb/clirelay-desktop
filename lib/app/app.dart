@@ -1,3 +1,8 @@
+import 'package:package_info_plus/package_info_plus.dart';
+
+import '../features/settings/presentation/settings.dart';
+import '../features/updates/data/releases.dart';
+import '../features/updates/presentation/update_bloc.dart';
 import '../features/codex/presentation/codex_bloc.dart';
 import '../features/codex/presentation/page.dart';
 import '../features/codex/data/integration.dart';
@@ -70,6 +75,9 @@ class Companion extends StatelessWidget {
           return Workspace(account, services);
         }
         return MaterialApp(
+          themeMode: ThemeMode.values.byName(
+            context.select((SettingsBloc b) => b.state.theme),
+          ),
           title: 'CLIRelay Companion',
           debugShowCheckedModeBanner: false,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -170,6 +178,13 @@ class _WorkspaceState extends State<Workspace> {
     timer;
     lifecycle;
     commands;
+    if (settings.state.minimized) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          desktop.minimize();
+        }
+      });
+    }
     _load();
   }
 
@@ -216,6 +231,7 @@ class _WorkspaceState extends State<Workspace> {
           ),
         ),
         BlocProvider.value(value: quota),
+        BlocProvider(create: (_) => UpdateBloc(widget.services<Releases>())),
         BlocProvider(
           create: (_) =>
               CodexBloc(widget.services<Integration>())..add(const Inspect()),
@@ -223,6 +239,22 @@ class _WorkspaceState extends State<Workspace> {
       ],
       child: MultiBlocListener(
         listeners: [
+          BlocListener<UpdateBloc, UpdateState>(
+            listenWhen: (previous, state) => previous.step != state.step,
+            listener: (_, state) {
+              if (state.step == UpdateStep.available) {
+                final message = 'Companion ${state.release!.version} available';
+                history.log('Updates', message);
+                alerts.send(settings.state, Alert.update, message, 'settings');
+              } else if (state.step != UpdateStep.downloading) {
+                history.log(
+                  'Updates',
+                  'Update · ${state.step.name}',
+                  warning: state.error != null,
+                );
+              }
+            },
+          ),
           BlocListener<QuotaBloc, QuotaState>(listener: observed),
           BlocListener<SettingsBloc, Preferences>(
             listener: (context, prefs) {
@@ -245,13 +277,17 @@ class _WorkspaceState extends State<Workspace> {
             listener: (_, s) => history.log('Keys', 'Active key selected'),
           ),
         ],
-        child: MaterialApp.router(
-          title: 'CLIRelay Companion',
-          debugShowCheckedModeBanner: false,
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          theme: companionTheme(Brightness.light),
-          darkTheme: companionTheme(Brightness.dark),
-          routerConfig: router,
+        child: BlocSelector<SettingsBloc, Preferences, String>(
+          selector: (p) => p.theme,
+          builder: (context, theme) => MaterialApp.router(
+            themeMode: ThemeMode.values.byName(theme),
+            title: 'CLIRelay Companion',
+            debugShowCheckedModeBanner: false,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: companionTheme(Brightness.light),
+            darkTheme: companionTheme(Brightness.dark),
+            routerConfig: router,
+          ),
         ),
       ),
     );
@@ -350,8 +386,7 @@ class _WorkspaceState extends State<Workspace> {
                             ),
                           ),
                         IconButton(
-                          onPressed: () =>
-                              context.read<AuthBloc>().add(const Logout()),
+                          onPressed: () => signOut(context),
                           tooltip: 'Sign out',
                           icon: const Icon(Icons.logout),
                         ),
@@ -449,9 +484,13 @@ class _WorkspaceState extends State<Workspace> {
                                   Destination.codex => CodexPage(
                                     widget.account.base,
                                   ),
-                                  Destination.settings => Panel([
-                                    Text(widget.account.base),
-                                  ]),
+                                  Destination.settings => SettingsPage(
+                                    widget.account,
+                                    db,
+                                    desktop,
+                                    alerts,
+                                    widget.services<PackageInfo>().version,
+                                  ),
                                 },
                             ],
                           ),

@@ -1,3 +1,6 @@
+import 'package:package_info_plus/package_info_plus.dart';
+
+import '../../features/updates/data/releases.dart';
 import '../../features/codex/data/integration.dart';
 import '../../features/codex/data/environment.dart';
 import '../../core/platform/desktop.dart';
@@ -25,9 +28,12 @@ Future<GetIt> services() async {
   final history = ActivityBloc(db, clock)..log('Account', 'Application opened');
   await desktop.init(prefs);
   final keys = LiveKeys(portal, clock);
+  final info = await PackageInfo.fromPlatform();
   return GetIt.asNewInstance()
     ..registerSingleton<Clock>(clock)
     ..registerSingleton(db)
+    ..registerSingleton(info)
+    ..registerSingleton<Releases>(Distribution(info.version))
     ..registerSingleton<Desktop>(desktop)
     ..registerSingleton(history)
     ..registerSingleton(Notifications(db, desktop, history))
