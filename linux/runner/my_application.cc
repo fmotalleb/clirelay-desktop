@@ -1,6 +1,9 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -11,9 +14,27 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+#ifdef GDK_WINDOWING_WAYLAND
+// GTK maps the child before recreating the Wayland surface lost on hide.
+// Remap the realized view once its new parent surface is available so Flutter
+// can attach its rendering subsurface without restarting the engine.
+static void remap_flutter_view(GtkWidget* window, GtkWidget* view) {
+  gtk_widget_unmap(view);
+  gtk_widget_map(view);
+}
+#endif
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
-  gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+  GtkWidget* window = gtk_widget_get_toplevel(GTK_WIDGET(view));
+  gtk_widget_show(window);
+
+#ifdef GDK_WINDOWING_WAYLAND
+  if (GDK_IS_WAYLAND_DISPLAY(gtk_widget_get_display(window))) {
+    g_signal_connect_object(window, "map", G_CALLBACK(remap_flutter_view),
+                            view, G_CONNECT_AFTER);
+  }
+#endif
 }
 
 // Implements GApplication::activate.

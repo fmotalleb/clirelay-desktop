@@ -17,6 +17,14 @@ bash packaging/linux/build.sh
 
 Use the same package for Debian and Ubuntu. Install with `sudo apt install ./build/packages/clirelay-companion-linux-amd64.deb` on AMD64. The package installs the Flutter bundle in /opt/clirelay-companion and a desktop launcher. Use an unlocked Secret Service keyring and a session D-Bus. A deb-compatible graphical package handler is needed for the in-app install action. The packaging script reads the version from the built app and the minimum glibc version from its binaries. Building on a newer distribution can make local packages incompatible with older hosts.
 
+### Linux tray restore check
+
+Run this check on Wayland and X11 with a StatusNotifier host. Sign in and enable **Background monitoring** and **Minimize to tray on close**.
+
+1. Close the window and choose **Open dashboard** from the tray. Overview should render without resizing the window.
+2. Open **Settings**, close again and activate the tray icon. Confirm that Overview renders and the sidebar responds.
+3. Close once more and launch Companion again. Check that the existing window returns with its content visible and only one tray icon remains. Choose **Quit** from the tray to exit.
+
 ## Windows
 
 Use Windows with Visual Studio Desktop development with C++, the Windows SDK, Flutter, .NET 8 and WiX 5.0.2. Inno Setup 6 also builds the per-user EXE. Ensure the target has the matching Microsoft Visual C++ runtime.
