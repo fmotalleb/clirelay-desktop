@@ -82,19 +82,41 @@ String restoreDefaults(String text) {
   return updated;
 }
 
+// Only share a provider whose connection and authentication match the
+// settings Companion would generate. Leave custom credentials and headers alone.
+String? reusableBase(Object? provider) {
+  if (provider
+      case {
+        'name': String _,
+        'base_url': String url,
+        'wire_api': 'responses',
+        'env_key': 'CLIRELAY_API_KEY',
+        'requires_openai_auth': false,
+      }
+      when provider.length == 5) {
+    return RegExp(r'^(.+)/v1/?$').firstMatch(url)?.group(1);
+  }
+  return null;
+}
+
 class Patch {
-  const Patch(this.root, this.tables, this.lines);
+  const Patch(this.root, this.tables, this.lines, {this.reusedProvider});
   final String root, tables;
+  // Generated provider description for inspection only. The existing TOML
+  // stays outside our managed blocks and must survive undo.
+  final String? reusedProvider;
   final Map<String, String> lines;
   Map<String, dynamic> toJson() => {
     'root': root,
     'tables': tables,
     'lines': lines,
+    if (reusedProvider != null) 'reusedProvider': reusedProvider,
   };
   factory Patch.read(Map<String, dynamic> data) => Patch(
     data['root'],
     data['tables'],
     Map<String, String>.from(data['lines']),
+    reusedProvider: data['reusedProvider'] as String?,
   );
   static const marker = '# CLIRelay Companion';
   static final assignment = RegExp(
@@ -112,9 +134,12 @@ class Patch {
         throw conflict;
       }
     }
-    if (config['model_providers']?[c.provider] != null ||
-        c.mode != Mode.desktop && config['profiles']?[c.profile] != null) {
-      throw conflict;
+    final existing = config['model_providers']?[c.provider];
+    if (existing != null && reusableBase(existing) != c.base) {
+      throw const Failure(Problem.providerTaken);
+    }
+    if (c.mode != Mode.desktop && config['profiles']?[c.profile] != null) {
+      throw const Failure(Problem.profileTaken);
     }
     final root = <String, String>{};
     final settings =
@@ -137,12 +162,19 @@ class Patch {
         root[key] = matches.single[0]!;
       }
     }
-    final tables =
-        '\n$marker begin\n[model_providers.${c.provider}]\nname = "CLIRelay Companion"\nbase_url = ${jsonEncode('${c.base}/v1/')}\nwire_api = "responses"\nenv_key = "CLIRELAY_API_KEY"\nrequires_openai_auth = false\n${c.mode == Mode.desktop ? '' : '\n[profiles.${c.profile}]\n$settings'}$marker end\n';
+    final provider =
+        '[model_providers.${c.provider}]\nname = "CLIRelay Companion"\n'
+        'base_url = ${jsonEncode('${c.base}/v1/')}\nwire_api = "responses"\n'
+        'env_key = "CLIRELAY_API_KEY"\nrequires_openai_auth = false\n';
+    final tables = [
+      if (existing == null) provider,
+      if (c.mode != Mode.desktop) '[profiles.${c.profile}]\n$settings',
+    ].join('\n');
     return Patch(
       c.mode == Mode.cli ? '' : '$marker defaults\n$settings',
-      tables,
+      tables.isEmpty ? '' : '\n$marker begin\n$tables$marker end\n',
       root,
+      reusedProvider: existing == null ? null : provider,
     );
   }
 
@@ -164,13 +196,15 @@ class Patch {
     if (!current.contains(tables) || !current.contains(root)) {
       throw conflict;
     }
-    // Reject additions to a managed table that would change their parent on removal.
-    final after = current.split(tables).last;
-    final leading = after.split(RegExp(r'^[ \t]*\[', multiLine: true)).first;
-    if (leading
-        .split('\n')
-        .any((s) => s.trim().isNotEmpty && !s.trim().startsWith('#'))) {
-      throw conflict;
+    if (tables.isNotEmpty) {
+      // Reject additions that would change their parent on removal.
+      final after = current.split(tables).last;
+      final leading = after.split(RegExp(r'^[ \t]*\[', multiLine: true)).first;
+      if (leading
+          .split('\n')
+          .any((s) => s.trim().isNotEmpty && !s.trim().startsWith('#'))) {
+        throw conflict;
+      }
     }
     var out = current.replaceFirst(tables, '').replaceFirst(root, '');
     for (final entry in lines.entries) {

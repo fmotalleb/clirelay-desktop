@@ -24,7 +24,9 @@ The **Clients** section currently supports Codex CLI and Desktop.
 
 ### Codex
 
-Open **Clients** → **Codex** and choose **Set up Codex** or **Set up again**. Select an active key and load models directly in the form. Repeat setup starts with your existing integration settings. Choosing a different key or model here leaves the dashboard selection unchanged. CLI mode creates a named profile, Desktop changes root defaults, and Both applies both changes. The provider and profile default to `clirelay`. Choose unused identifiers if those names already exist. Run the CLI with `codex --profile clirelay` for the default named profile. Desktop uses the shared root settings where the installed version supports them.
+Open **Clients** → **Codex** and choose **Set up Codex** or **Set up again**. Select an active key and load models directly in the form. Repeat setup starts with your existing integration settings. Choosing a different key or model here leaves the dashboard selection unchanged. CLI mode creates a named profile, Desktop changes root defaults, and Both applies both changes. Desktop uses the shared root settings where the installed version supports them.
+
+The provider and profile default to `clirelay`. Companion reuses an existing provider when its relay endpoint and authentication settings match the standard setup. The preview identifies the provider and its settings stay intact. If the provider is incompatible or a CLI profile is already taken, the form suggests a free name such as `clirelay-2`. Use the profile name shown in the form when running the CLI, for example `codex --profile clirelay-2`.
 
 Review the provider, model, environment scope and replacement warning before confirming. Switching a selection in Companion does not rewrite Codex. A saved integration remains independent of the portal session.
 

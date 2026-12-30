@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:drift/native.dart';
+import 'package:clirelay_companion/core/errors/failure.dart';
 import 'package:clirelay_companion/core/storage/database.dart';
 import 'package:clirelay_companion/features/codex/domain/config.dart';
 import 'package:clirelay_companion/features/codex/data/environment.dart';
@@ -40,6 +41,14 @@ void main() {
   );
   const old =
       '# custom\nmodel = "old" # note\n[projects.foo]\ntrusted = true\n';
+  const provider = '''
+[model_providers.clirelay]
+name = "My relay" # keep my settings
+base_url = "https://test/sub/v1"
+wire_api = "responses"
+env_key = "CLIRELAY_API_KEY"
+requires_openai_auth = false
+''';
   test('TOML conflict detection and restoration', () {
     final patch = Patch.plan(old, choice);
     final edited = patch.apply(old);
@@ -51,9 +60,107 @@ void main() {
     );
     expect(
       () => Patch.plan('[model_providers.clirelay]\n', choice),
-      throwsA(conflict),
+      throwsA(const Failure(Problem.providerTaken)),
     );
   });
+  test(
+    'reuse a manual provider across setup, reconfiguration and restore',
+    () async {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      final db = Database(NativeDatabase.memory());
+      addTearDown(db.close);
+      final keys = Keys();
+      when(() => keys.verify('id', 'new'))
+          .thenAnswer((_) async => 'test-key-secret');
+      final env = Variables();
+      final service = CodexFiles(dir, db, keys, env, MemoryVault());
+      const original = 'model_provider = "clirelay"\n$old$provider';
+      await service.config.writeAsString(original);
+      final status = await service.inspect();
+      expect(status.suggestedProvider(choice.base), 'clirelay');
+      expect(status.suggestedProvider('https://other'), 'clirelay-2');
+      expect(status.freeProfile, 'clirelay');
+      for (final mode in [Mode.both, Mode.desktop, Mode.cli, Mode.both]) {
+        final setup = (
+          base: choice.base,
+          id: choice.id,
+          model: choice.model,
+          mode: mode,
+          profile: 'clirelay',
+          provider: 'clirelay',
+          exposure: choice.exposure,
+        );
+        final preview = await service.preview(Configure(setup));
+        expect(preview.text, contains('Reuse existing provider clirelay'));
+        expect(preview.text, isNot(contains('[model_providers.clirelay]')));
+        expect(preview.text, isNot(contains('test-key-secret')));
+        await service.apply(preview);
+        expect((await service.inspect()).managed, setup);
+        final current = await service.config.readAsString();
+        expect(current, contains(provider));
+        final parsed = parseConfig(current);
+        expect(parsed['model'], mode == Mode.cli ? 'old' : 'new');
+        expect(
+          parsed['profiles']?['clirelay']?['model'],
+          mode == Mode.desktop ? null : 'new',
+        );
+        expect(env.current, 'test-key-secret');
+      }
+      await service.apply(await service.preview(Restore.previous));
+      expect(await service.config.readAsString(), original);
+      expect(env.current, 'before');
+      await service.apply(await service.preview(const Configure(choice)));
+      await service.apply(await service.preview(Restore.defaults));
+      expect(await service.config.readAsString(), restoreDefaults(original));
+      expect(env.current, 'before');
+
+      const occupied =
+          '$provider[model_providers.clirelay-2]\n'
+          '[profiles.clirelay]\nmodel = "keep"\n';
+      await service.config.writeAsString(occupied);
+      final names = await service.inspect();
+      expect(names.suggestedProvider('https://other'), 'clirelay-3');
+      expect(names.freeProfile, 'clirelay-2');
+      final plan = Patch.plan(occupied, (
+        base: 'https://other',
+        provider: names.suggestedProvider('https://other'),
+        profile: names.freeProfile,
+        mode: Mode.both,
+        id: choice.id,
+        model: choice.model,
+        exposure: choice.exposure,
+      ));
+      final updated = plan.apply(occupied);
+      expect(updated, contains(occupied));
+      expect(plan.undo(updated), occupied);
+    },
+  );
+
+  test(
+    'different connection settings and occupied profiles stay protected',
+    () {
+      for (final different in [
+        provider.replaceFirst('/sub/v1', '/other/v1'),
+        provider.replaceFirst('CLIRELAY_API_KEY', 'OTHER_KEY'),
+        provider.replaceFirst('responses', 'chat'),
+        provider.replaceFirst('false', 'true'),
+        '${provider}http_headers = { Custom = "test" }\n',
+      ]) {
+        expect(
+          () => Patch.plan(different, choice),
+          throwsA(const Failure(Problem.providerTaken)),
+        );
+      }
+      expect(
+        () => Patch.plan('$provider[profiles.test]\n', choice),
+        throwsA(const Failure(Problem.profileTaken)),
+      );
+      final withSlash = provider.replaceFirst('/v1"', '/v1/"');
+      final patch = Patch.plan(withSlash, choice);
+      expect(patch.undo(patch.apply(withSlash)), withSlash);
+    },
+  );
   test('apply only previewed changes, private backup, restore alongside unrelated edit', () async {
     final dir = await Directory.systemTemp.createTemp();
     addTearDown(() => dir.delete(recursive: true));

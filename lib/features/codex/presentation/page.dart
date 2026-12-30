@@ -5,6 +5,7 @@ import 'package:clirelay_companion/core/widgets/components.dart';
 import '../../api_keys/presentation/keys_page.dart';
 import '../../api_keys/presentation/keys_bloc.dart';
 import '../../quota/presentation/quota_bloc.dart';
+import '../data/integration.dart';
 import '../domain/config.dart';
 import 'codex_bloc.dart';
 
@@ -129,7 +130,7 @@ class _CodexPageState extends State<CodexPage> {
                 ),
             ],
           ], title: managed == null ? 'Codex configuration' : 'Managed by Companion'),
-          if (editing)
+          if (editing && status != null)
             BlocProvider(
               create: (context) {
                 final keys = context.read<KeysBloc>();
@@ -140,7 +141,7 @@ class _CodexPageState extends State<CodexPage> {
                     : const Selection();
                 return keys.draft(initial);
               },
-              child: _SetupForm(widget.base, widget.now, managed, () {
+              child: _SetupForm(widget.base, widget.now, status, () {
                 setState(() => editing = false);
                 bloc.add(const Inspect());
               }),
@@ -152,10 +153,11 @@ class _CodexPageState extends State<CodexPage> {
 }
 
 class _SetupForm extends StatefulWidget {
-  const _SetupForm(this.base, this.now, this.managed, this.cancel);
+  const _SetupForm(this.base, this.now, this.status, this.cancel);
   final String base;
   final DateTime now;
-  final Choice? managed;
+  final CodexStatus status;
+  Choice? get managed => status.managed;
   final VoidCallback cancel;
   @override
   State<_SetupForm> createState() => _SetupFormState();
@@ -164,8 +166,8 @@ class _SetupForm extends StatefulWidget {
 class _SetupFormState extends State<_SetupForm> {
   late Mode mode = widget.managed?.mode ?? Mode.both;
   late Exposure exposure = widget.managed?.exposure ?? Exposure.user;
-  late String profile = widget.managed?.profile ?? 'clirelay';
-  late String provider = widget.managed?.provider ?? 'clirelay';
+  late String profile = widget.managed?.profile ?? widget.status.freeProfile;
+  late String provider = widget.status.suggestedProvider(widget.base);
 
   @override
   Widget build(BuildContext context) {

@@ -41,8 +41,13 @@ class FakeFiles implements Integration {
   final applied = <CodexChange>[];
 
   @override
-  Future<CodexStatus> inspect() async =>
-      CodexStatus('/test/config.toml', managed: managed, backup: 'test.bak');
+  Future<CodexStatus> inspect() async => CodexStatus(
+    '/test/config.toml',
+    managed: managed,
+    backup: 'test.bak',
+    freeProvider: 'clirelay-2',
+    freeProfile: 'clirelay-3',
+  );
 
   @override
   Future<Preview> preview(CodexChange change) async => (
@@ -284,6 +289,8 @@ void main() {
         expect(find.text('Restore previous settings'), findsNothing);
         expect(find.textContaining('Codex defaults restored'), findsOneWidget);
         await tap(find.text('Set up Codex'));
+        expect(find.text('clirelay-2'), findsOneWidget);
+        expect(find.text('clirelay-3'), findsOneWidget);
         await tap(find.text('Cancel setup'));
         expectSameWorkspace();
         await tap(find.byTooltip('Settings'));

@@ -18,6 +18,12 @@ enum Problem {
   conflict(
     'Configuration changed or conflicts with Codex settings. Review it and preview again.',
   ),
+  providerTaken(
+    'This provider ID already has different connection settings. Choose another provider ID.',
+  ),
+  profileTaken(
+    'This CLI profile already exists. Choose another profile name to keep it intact.',
+  ),
   releaseFeed(
     'Cannot check for updates. Check your connection and public release URL.',
   ),

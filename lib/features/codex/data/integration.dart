@@ -30,12 +30,28 @@ class CodexStatus {
     this.provider,
     this.model,
     this.overrides = const {},
+    this.freeProvider = 'clirelay',
+    this.freeProfile = 'clirelay',
+    this.reusableProviderBase,
   });
   final String path;
   final Choice? managed;
   final String? backup, provider, model;
   final Set<String> overrides;
+  final String freeProvider, freeProfile;
+  final String? reusableProviderBase;
+  String suggestedProvider(String base) =>
+      managed?.provider ??
+      (reusableProviderBase == base ? 'clirelay' : freeProvider);
   bool get canReset => managed != null || overrides.isNotEmpty;
+}
+
+String _freeName(Json? entries) {
+  var name = 'clirelay';
+  for (var n = 2; entries?.containsKey(name) == true; n++) {
+    name = 'clirelay-$n';
+  }
+  return name;
 }
 
 typedef Preview = ({
@@ -87,18 +103,22 @@ class CodexFiles implements Integration {
     final parsed = parseConfig(text);
     if (meta == null) {
       if (text.contains(Patch.marker)) throw conflict;
+      final providers = parsed['model_providers'] as Json?;
       return CodexStatus(
         config.path,
         provider: parsed['model_provider'] as String?,
         model: parsed['model'] as String?,
         overrides: parsed.keys.where(routingKeys.contains).toSet(),
+        freeProvider: _freeName(providers),
+        freeProfile: _freeName(parsed['profiles'] as Json?),
+        reusableProviderBase: reusableBase(providers?['clirelay']),
       );
     }
     final patch = await _patch(meta);
     patch.undo(text);
     // Read the original identifiers from the verified sidecar, including
     // installations created before repeat setup was available.
-    final tables = parseConfig(patch.tables);
+    final tables = parseConfig('${patch.reusedProvider ?? ''}${patch.tables}');
     final providers = object(tables['model_providers']);
     final provider = providers.keys.single;
     final endpoint = providers[provider]['base_url'] as String;
@@ -109,7 +129,7 @@ class CodexFiles implements Integration {
         base: endpoint.substring(0, endpoint.length - '/v1/'.length),
         provider: provider,
         profile: tables['profiles'] == null
-            ? 'clirelay'
+            ? _freeName(parsed['profiles'] as Json?)
             : object(tables['profiles']).keys.single,
         id: meta['id'] as String,
         model: meta['model'] as String,
@@ -149,10 +169,14 @@ class CodexFiles implements Integration {
       case Configure(:final choice):
         patch = Patch.plan(original, choice);
         next = patch.apply(original);
-        summary =
-            'API key ID · ${choice.id}\n'
-            '${patch.lines.isEmpty ? '' : 'Replace existing root settings: ${patch.lines.keys.join(', ')}\n'}'
-            '${patch.root}${patch.tables}';
+        summary = [
+          'API key ID · ${choice.id}',
+          if (patch.reusedProvider != null)
+            'Reuse existing provider ${choice.provider} at ${choice.base}/v1/ without changing its settings.',
+          if (patch.lines.isNotEmpty)
+            'Replace existing root settings: ${patch.lines.keys.join(', ')}',
+          '${patch.root}${patch.tables}',
+        ].join('\n');
       case Restore.previous:
         next = original;
         summary = 'Remove the Companion integration and restore the settings from before setup.';
@@ -185,7 +209,8 @@ class CodexFiles implements Integration {
       Configure() when info.scope == Exposure.external =>
         'Set CLIRELAY_API_KEY yourself before starting Codex.',
       Configure() =>
-        '${info.scope.name} environment · ${info.prior == null ? 'set' : 'replace existing'} CLIRELAY_API_KEY (masked).',
+        '${info.scope.name} environment · ${info.prior == null ? 'set' : 'replace existing'} CLIRELAY_API_KEY (masked). '
+            'This affects every provider using that variable.',
       Restore() when info.scope == Exposure.external =>
         'Leave environment variables unchanged.',
       Restore() =>
