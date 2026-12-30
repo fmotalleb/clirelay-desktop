@@ -4,7 +4,7 @@ A Flutter desktop client for CLIRelay portal users on Linux and Windows. Compani
 
 ## Getting started
 
-1. Install a [desktop package](docs/build.md) or run `flutter run -d linux` or `flutter run -d windows` from a prepared checkout.
+1. Download a package from [GitHub Releases](https://github.com/fmotalleb/clirelay-desktop/releases). Choose the AMD64 `.deb` for Debian or Ubuntu, the unsigned Windows MSI for all users, or the Windows EXE for your own account. For [local development](docs/build.md), run `flutter run -d linux` or `flutter run -d windows` from a prepared checkout.
 2. Enter your HTTPS portal address, username and password. Clear **Save session in system keyring** for a session-only login. HTTP requires confirmation because the network can see credentials and usage.
 3. Check your account and choose an active API key. **Load models** requests its secret and passes it to the deployment's model gateway. The list suggests the newest model. Copying or revealing a secret requires separate confirmation. Clipboard managers may retain copies.
 4. Set the monitoring interval, alert threshold, login and tray preferences. Defaults are five minutes and 15%. The Overview shows the lowest remaining account allowance, including account model rules. Key limits appear separately. Missing reset times mean the server supplied no countdown.

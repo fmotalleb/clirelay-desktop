@@ -1,0 +1,35 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="CLIRelay Companion" Manufacturer="fmotalleb"
+           UpgradeCode="57DBA396-A623-4895-9A83-264AE7C0067B"
+           Version="$(Version)" Scope="perMachine" InstallerVersion="500">
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of CLIRelay Companion is installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="Companion.exe" SourceFile="windows\runner\resources\app_icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Companion.exe" />
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="CLIRelay Companion" />
+    </StandardDirectory>
+
+    <Feature Id="Companion" Title="CLIRelay Companion" Level="1">
+      <ComponentGroupRef Id="BundleFiles" />
+    </Feature>
+    <ComponentGroup Id="BundleFiles" Directory="INSTALLFOLDER">
+      <Component Id="Application" Guid="*">
+        <File Id="CompanionExe" Source="!(bindpath.Bundle)\clirelay_companion.exe" KeyPath="yes">
+          <Shortcut Id="StartMenu" Directory="ProgramMenuFolder"
+                    Name="CLIRelay Companion" WorkingDirectory="INSTALLFOLDER"
+                    Advertise="yes" Icon="Companion.exe" />
+        </File>
+      </Component>
+      <Component Id="InstallerInfo" Guid="*">
+        <File Source="packaging\windows\msi-install.txt" KeyPath="yes" />
+      </Component>
+      <Files Include="!(bindpath.Bundle)\**">
+        <Exclude Files="!(bindpath.Bundle)\clirelay_companion.exe" />
+      </Files>
+    </ComponentGroup>
+  </Package>
+</Wix>

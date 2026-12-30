@@ -1,0 +1,3 @@
+Windows Installer manages this installation of CLIRelay Companion for all users.
+Use the MSI package to upgrade, or Windows Settings > Apps to uninstall.
+Keep this file so Companion can select MSI updates.

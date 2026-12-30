@@ -1,0 +1,70 @@
+name: Release
+on:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    if: ${{ !github.event.deleted }}
+    uses: ./.github/workflows/desktop.yml
+
+  verify-deb:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        image: ['debian:12-slim', 'ubuntu:24.04']
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: clirelay-companion-Linux
+      - name: Install and check runtime dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ./clirelay-companion-linux-amd64.deb
+          ldd /opt/clirelay-companion/clirelay_companion > dependencies.txt
+          cat dependencies.txt
+          if grep -q 'not found' dependencies.txt; then exit 1; fi
+          apt-get remove -y clirelay-companion
+
+  publish:
+    needs: verify-deb
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: clirelay-companion-*
+          merge-multiple: true
+          path: packages
+      - name: Publish installers and checksums for this tag
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          files=(
+            clirelay-companion-linux-amd64.deb
+            clirelay-companion-windows-amd64.msi
+            clirelay-companion-windows-amd64.exe
+          )
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum "${files[@]}" > SHA256SUMS
+          flags=()
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create --verify-tag --generate-notes \
+            --title "CLIRelay Companion $GITHUB_REF_NAME" "${flags[@]}" \
+            -- "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS

@@ -1,5 +1,10 @@
 name: Desktop
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -7,10 +12,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        os: [ubuntu-22.04, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Use the release tag as the app version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            sed -i "s/^version:.*/version: $version/" pubspec.yaml
+          fi
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -32,14 +45,47 @@ jobs:
         run: |
           flutter build linux --release --no-pub
           bash packaging/linux/build.sh
+          deb=build/packages/clirelay-companion-linux-amd64.deb
+          dpkg-deb --info "$deb"
+          dpkg-deb --extract "$deb" "$RUNNER_TEMP/deb"
+          test -x "$RUNNER_TEMP/deb/opt/clirelay-companion/clirelay_companion"
+          test -f "$RUNNER_TEMP/deb/usr/share/applications/dev.fmotalleb.clirelay_companion.desktop"
+      - uses: actions/setup-dotnet@v4
+        if: runner.os == 'Windows'
+        with:
+          dotnet-version: '8.0.x'
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
           flutter build windows --release --no-pub
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\windows\companion.iss
+      - name: Build unsigned Windows Installer package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet tool install wix --version 5.0.2 --tool-path "$env:RUNNER_TEMP\wix"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:PATH = "$env:RUNNER_TEMP\wix;$env:PATH"
+          ./packaging/windows/build.ps1
+      - name: Check MSI installation and removal
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path 'build/packages/clirelay-companion-windows-amd64.msi').Path
+          $dir = "$env:ProgramFiles\CLIRelay Companion"
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($install.ExitCode) { throw "MSI install failed: $($install.ExitCode)" }
+          foreach ($file in 'clirelay_companion.exe', 'flutter_windows.dll', 'data\app.so', 'data\flutter_assets\AssetManifest.bin', 'msi-install.txt') {
+            if (!(Test-Path "$dir\$file")) { throw "Missing installed file: $file" }
+          }
+          $remove = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($remove.ExitCode -or (Test-Path "$dir\clirelay_companion.exe")) { throw 'MSI uninstall failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: clirelay-companion-${{ runner.os }}
-          path: build/packages/*
+          path: |
+            build/packages/*.deb
+            build/packages/*.msi
+            build/packages/*.exe
           if-no-files-found: error

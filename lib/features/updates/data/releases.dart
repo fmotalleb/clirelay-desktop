@@ -17,9 +17,10 @@ typedef Release = ({
   String name,
 });
 const invalidUpdate = Failure(Problem.update);
-String artifactName(Abi abi) => switch (abi) {
+String artifactName(Abi abi, {bool msi = false}) => switch (abi) {
   Abi.linuxX64 => 'clirelay-companion-linux-amd64.deb',
   Abi.linuxArm64 => 'clirelay-companion-linux-arm64.deb',
+  Abi.windowsX64 when msi => 'clirelay-companion-windows-amd64.msi',
   Abi.windowsX64 => 'clirelay-companion-windows-amd64.exe',
   Abi.windowsArm64 => 'clirelay-companion-windows-arm64.exe',
   _ => throw invalidUpdate,
@@ -116,7 +117,17 @@ class Distribution implements Releases {
         data is Json && data['tag_name'] is String ? [data] : records(data),
         version,
         prerelease,
-        artifactName(Abi.current()),
+        artifactName(
+          Abi.current(),
+          msi:
+              Platform.isWindows &&
+              await File(
+                p.join(
+                  p.dirname(Platform.resolvedExecutable),
+                  'msi-install.txt',
+                ),
+              ).exists(),
+        ),
       );
     } on DioException catch (error) {
       final response = error.response;
@@ -187,7 +198,19 @@ class Distribution implements Releases {
   Future<void> install(Release release, File file) async {
     await verify(file, release.digest);
     if (Platform.isWindows) {
-      await Process.start(file.path, [], mode: ProcessStartMode.detached);
+      if (release.name.endsWith('.msi')) {
+        await Process.start(
+          p.join(
+            Platform.environment['SystemRoot']!,
+            'System32',
+            'msiexec.exe',
+          ),
+          ['/i', file.path],
+          mode: ProcessStartMode.detached,
+        );
+      } else {
+        await Process.start(file.path, [], mode: ProcessStartMode.detached);
+      }
     } else if ((await Process.run('xdg-open', [file.path])).exitCode != 0) {
       throw invalidUpdate;
     }
