@@ -1,3 +1,10 @@
+import 'dart:async';
+
+import '../core/platform/desktop.dart';
+import '../features/activity/presentation/activity.dart';
+import '../features/notifications/data/notifications.dart';
+import '../features/settings/presentation/settings_bloc.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:clirelay_companion/core/widgets/components.dart';
@@ -24,9 +31,36 @@ class Companion extends StatelessWidget {
   const Companion({super.key, required this.services});
   final GetIt services;
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (_) => AuthBloc(services<Portal>())..add(const Restore()),
-    child: BlocBuilder<AuthBloc, AuthState>(
+  Widget build(BuildContext context) => MultiBlocProvider(
+    providers: [
+      BlocProvider.value(value: services<SettingsBloc>()),
+      BlocProvider.value(value: services<ActivityBloc>()),
+      BlocProvider(
+        create: (_) => AuthBloc(services<Portal>())..add(const Restore()),
+      ),
+    ],
+    child: BlocConsumer<AuthBloc, AuthState>(
+      listener: (context, state) {
+        final prefs = context.read<SettingsBloc>().state;
+        final history = services<ActivityBloc>();
+        if (state.account != null) {
+          history.log('Account', 'Session established');
+        }
+        if (state.phase == AuthPhase.reauthenticate ||
+            state.phase == AuthPhase.unauthenticated) {
+          services<Desktop>().update(null, prefs);
+          if (state.phase == AuthPhase.reauthenticate) {
+            history.log('Account', 'Sign-in required', warning: true);
+            services<Notifications>().send(
+              prefs,
+              Alert.session,
+              'Sign in to resume monitoring',
+            );
+          } else {
+            history.log('Account', 'Signed out');
+          }
+        }
+      },
       builder: (context, state) {
         if (state.account case final account?) {
           return Workspace(account, services);
@@ -67,9 +101,71 @@ class _WorkspaceState extends State<Workspace> {
   );
   bool collapsed = false, setup = false;
   Selection? selection;
+  late final desktop = widget.services<Desktop>();
+  late final settings = widget.services<SettingsBloc>();
+  late final history = widget.services<ActivityBloc>();
+  late final alerts = widget.services<Notifications>();
+  late final quota = QuotaBloc(
+    LiveQuotas(widget.services<Portal>(), db, widget.account, clock),
+    time: clock,
+    initial: (enabled: settings.state.monitor, minutes: settings.state.minutes),
+  );
+  late final lifecycle = AppLifecycleListener(
+    onResume: () => quota.add(Poll.resume),
+  );
+  late final commands = desktop.commands.listen((action) {
+    switch (action) {
+      case 'refresh':
+        quota.add(Poll.refresh);
+      case 'pause':
+        settings.add((s) => s.copyWith(monitor: !s.monitor));
+      default:
+        setState(() => setup = false);
+        router.go(action == 'selected' ? '/overview?focus=key' : '/$action');
+        router.refresh();
+    }
+  });
+  final ticks = StreamController<DateTime>.broadcast();
+  late final timer = Timer.periodic(const Duration(seconds: 1), (_) {
+    ticks.add(clock.now());
+    if (quota.state.next?.isAfter(clock.now()) == false) {
+      quota.add(Poll.resume);
+    }
+  });
+  bool failed = false;
+  void observed(BuildContext context, QuotaState state) {
+    final prefs = settings.state;
+    desktop.update(state, prefs);
+    if (state.busy) {
+      return;
+    }
+    if (state.error != null) {
+      history.log('Monitoring', state.error.toString(), warning: true);
+      failed = true;
+    } else if (state.snapshot case final snapshot?) {
+      final keys = context.read<KeysBloc>();
+      keys.add(Select(snapshot, null));
+      if (!state.stale) {
+        if (failed) {
+          history.log('Monitoring', 'Connection restored');
+          failed = false;
+        }
+        alerts.check(
+          scope,
+          prefs,
+          snapshot,
+          keys.state.id ?? snapshot.suggest(clock.now()),
+        );
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    timer;
+    lifecycle;
+    commands;
     _load();
   }
 
@@ -77,6 +173,7 @@ class _WorkspaceState extends State<Workspace> {
     final s = await db.read(scope, 'selection');
     setup = await db.read(scope, 'setup') == null;
     if (mounted) {
+      quota.add(settings.state.monitor ? Poll.start : Poll.cache);
       setState(() => selection = Selection(id: s?['id'], model: s?['model']));
     }
   }
@@ -89,6 +186,11 @@ class _WorkspaceState extends State<Workspace> {
 
   @override
   void dispose() {
+    timer.cancel();
+    ticks.close();
+    commands.cancel();
+    lifecycle.dispose();
+    quota.close();
     router.dispose();
     super.dispose();
   }
@@ -109,18 +211,22 @@ class _WorkspaceState extends State<Workspace> {
             selection!,
           ),
         ),
-        BlocProvider(
-          create: (_) => QuotaBloc(
-            LiveQuotas(widget.services<Portal>(), db, widget.account, clock),
-          )..add(Poll.start),
-        ),
+        BlocProvider.value(value: quota),
       ],
-      child: BlocListener<QuotaBloc, QuotaState>(
-        listener: (context, state) {
-          if (state.snapshot != null && !state.busy) {
-            context.read<KeysBloc>().add(Select(state.snapshot!, null));
-          }
-        },
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<QuotaBloc, QuotaState>(listener: observed),
+          BlocListener<SettingsBloc, Preferences>(
+            listener: (context, prefs) {
+              quota.add((enabled: prefs.monitor, minutes: prefs.minutes));
+              desktop.update(quota.state, prefs);
+            },
+          ),
+          BlocListener<KeysBloc, Selection>(
+            listenWhen: (a, b) => a.id != b.id,
+            listener: (_, s) => history.log('Keys', 'Active key selected'),
+          ),
+        ],
         child: MaterialApp.router(
           title: 'CLIRelay Companion',
           debugShowCheckedModeBanner: false,
@@ -134,155 +240,206 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   Widget _shell(BuildContext context, Destination d) {
-    return StatefulBuilder(
-      builder: (context, local) {
-        final q = context.watch<QuotaBloc>().state;
-        final narrow = collapsed || MediaQuery.sizeOf(context).width < 920;
-        final theme = Theme.of(context);
-        return Scaffold(
-          body: Row(
-            children: [
-              Container(
-                width: narrow ? 76 : 216,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  border: Border(
-                    right: BorderSide(color: theme.colorScheme.outlineVariant),
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 18,
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+    return StreamBuilder<DateTime>(
+      stream: ticks.stream,
+      builder: (context, tick) {
+        final now = tick.data ?? clock.now();
+        final prefs = context.watch<SettingsBloc>().state;
+        return StatefulBuilder(
+          builder: (context, local) {
+            final q = context.watch<QuotaBloc>().state;
+            final narrow = collapsed || MediaQuery.sizeOf(context).width < 920;
+            final theme = Theme.of(context);
+            return Scaffold(
+              body: Row(
+                children: [
+                  Container(
+                    width: narrow ? 76 : 216,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      border: Border(
+                        right: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 18,
+                    ),
+                    child: Column(
                       children: [
-                        if (!narrow) ...[
-                          Image.asset('assets/app.png', width: 30),
-                          const SizedBox(width: 10),
-                          Text(
-                            'CLIRelay',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (!narrow) ...[
+                              Image.asset('assets/app.png', width: 30),
+                              const SizedBox(width: 10),
+                              Text(
+                                'CLIRelay',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const Spacer(),
+                            ],
+                            IconButton(
+                              tooltip: 'Toggle sidebar',
+                              onPressed: () =>
+                                  local(() => collapsed = !collapsed),
+                              icon: const Icon(Icons.menu),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 28),
+                        for (final item in Destination.values)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Tooltip(
+                              message: item.label,
+                              child: ListTile(
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: narrow ? 14 : 16,
+                                ),
+                                selected: d == item && !setup,
+                                selectedTileColor:
+                                    theme.colorScheme.primaryContainer,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                leading: Icon(item.icon),
+                                title: narrow ? null : Text(item.label),
+                                onTap: () {
+                                  local(() => setup = false);
+                                  context.go(item.path);
+                                },
+                              ),
                             ),
                           ),
-                          const Spacer(),
-                        ],
+                        const Spacer(),
+                        const Divider(),
+                        if (!narrow)
+                          ListTile(
+                            contentPadding: const EdgeInsets.all(6),
+                            title: Text(
+                              widget.account.username,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              q.error == null
+                                  ? 'Connected'
+                                  : 'Check connection',
+                            ),
+                          ),
                         IconButton(
-                          tooltip: 'Toggle sidebar',
-                          onPressed: () => local(() => collapsed = !collapsed),
-                          icon: const Icon(Icons.menu),
+                          onPressed: () =>
+                              context.read<AuthBloc>().add(const Logout()),
+                          tooltip: 'Sign out',
+                          icon: const Icon(Icons.logout),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 28),
-                    for (final item in Destination.values)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Tooltip(
-                          message: item.label,
-                          child: ListTile(
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: narrow ? 14 : 16,
-                            ),
-                            selected: d == item && !setup,
-                            selectedTileColor:
-                                theme.colorScheme.primaryContainer,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            leading: Icon(item.icon),
-                            title: narrow ? null : Text(item.label),
-                            onTap: () {
-                              local(() => setup = false);
-                              context.go(item.path);
-                            },
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1130),
+                        child: SingleChildScrollView(
+                          key: ValueKey((setup, d)),
+                          padding: EdgeInsets.all(narrow ? 20 : 32),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 18,
+                            children: [
+                              if (!setup)
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        d.label,
+                                        style: theme.textTheme.headlineMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                    if (q.busy)
+                                      const SizedBox.square(
+                                        dimension: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    IconButton(
+                                      tooltip: 'Refresh now',
+                                      onPressed: q.busy
+                                          ? null
+                                          : () => context.read<QuotaBloc>().add(
+                                              Poll.refresh,
+                                            ),
+                                      icon: const Icon(Icons.refresh),
+                                    ),
+                                  ],
+                                ),
+                              if (!setup && d == Destination.overview)
+                                Row(
+                                  children: [
+                                    Icon(
+                                      q.error == null
+                                          ? Icons.sync
+                                          : Icons.sync_problem,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '${q.status}   ${q.next == null ? '' : '·   Next refresh in ${countdown(q.next!, now)}'}',
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => settings.add(
+                                        (s) => s.copyWith(monitor: !s.monitor),
+                                      ),
+                                      child: Text(
+                                        prefs.monitor ? 'Pause' : 'Resume',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (setup)
+                                Setup(widget.account, clock.now(), () {
+                                  finish();
+                                  local(() {});
+                                })
+                              else
+                                switch (d) {
+                                  Destination.overview => Dashboard(
+                                    now,
+                                    threshold: prefs.threshold,
+                                    focusKey:
+                                        GoRouterState.of(context)
+                                            .uri
+                                            .queryParameters['focus'] ==
+                                        'key',
+                                  ),
+                                  Destination.keys => KeysPage(
+                                    now,
+                                    threshold: prefs.threshold,
+                                  ),
+                                  Destination.activity => const ActivityPage(),
+                                  _ => Panel([Text(widget.account.base)]),
+                                },
+                            ],
                           ),
                         ),
                       ),
-                    const Spacer(),
-                    const Divider(),
-                    if (!narrow)
-                      ListTile(
-                        contentPadding: const EdgeInsets.all(6),
-                        title: Text(
-                          widget.account.username,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          q.error == null ? 'Connected' : 'Check connection',
-                        ),
-                      ),
-                    IconButton(
-                      onPressed: () =>
-                          context.read<AuthBloc>().add(const Logout()),
-                      tooltip: 'Sign out',
-                      icon: const Icon(Icons.logout),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1130),
-                    child: SingleChildScrollView(
-                      key: ValueKey((setup, d)),
-                      padding: EdgeInsets.all(narrow ? 20 : 32),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 18,
-                        children: [
-                          if (!setup)
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    d.label,
-                                    style: theme.textTheme.headlineMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                                if (q.busy)
-                                  const SizedBox.square(
-                                    dimension: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                IconButton(
-                                  tooltip: 'Refresh now',
-                                  onPressed: q.busy
-                                      ? null
-                                      : () => context.read<QuotaBloc>().add(
-                                          Poll.refresh,
-                                        ),
-                                  icon: const Icon(Icons.refresh),
-                                ),
-                              ],
-                            ),
-                          if (setup)
-                            Setup(widget.account, clock.now(), () {
-                              finish();
-                              local(() {});
-                            })
-                          else
-                            switch (d) {
-                              Destination.overview => Dashboard(clock.now()),
-                              Destination.keys => KeysPage(clock.now()),
-                              _ => Panel([Text(widget.account.base)]),
-                            },
-                        ],
-                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

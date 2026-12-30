@@ -1,3 +1,8 @@
+import '../../core/platform/desktop.dart';
+import '../../features/activity/presentation/activity.dart';
+import '../../features/notifications/data/notifications.dart';
+import '../../features/settings/presentation/settings_bloc.dart';
+
 import 'package:clock/clock.dart';
 import 'package:get_it/get_it.dart';
 
@@ -13,9 +18,24 @@ Future<GetIt> services() async {
     clock,
     clearCache: (a) => db.clear(owner(a)),
   );
+  final desktop = NativeDesktop();
+  final prefs = Preferences.fromJson(await db.read('app', 'preferences') ?? {});
+  final history = ActivityBloc(db, clock)..log('Account', 'Application opened');
+  await desktop.init(prefs);
   return GetIt.asNewInstance()
     ..registerSingleton<Clock>(clock)
     ..registerSingleton(db)
+    ..registerSingleton<Desktop>(desktop)
+    ..registerSingleton(history)
+    ..registerSingleton(Notifications(db, desktop, history))
+    ..registerSingleton(
+      SettingsBloc(
+        db,
+        desktop,
+        prefs,
+        (e) => history.log('Monitoring', e.toString(), warning: true),
+      ),
+    )
     ..registerSingleton(portal)
     ..registerSingleton<KeyRepository>(LiveKeys(portal, clock));
 }

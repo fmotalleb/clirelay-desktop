@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$QuotaState {
 
- Snapshot? get snapshot; bool get stale; bool get busy; Failure? get error;
+ Snapshot? get snapshot; bool get stale; bool get busy; Failure? get error; DateTime? get next;
 /// Create a copy of QuotaState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $QuotaStateCopyWith<QuotaState> get copyWith => _$QuotaStateCopyWithImpl<QuotaSt
 @override
 bool operator ==(Object other) {
   final _this = this as QuotaState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuotaState&&(identical(other.snapshot, _this.snapshot) || other.snapshot == _this.snapshot)&&(identical(other.stale, _this.stale) || other.stale == _this.stale)&&(identical(other.busy, _this.busy) || other.busy == _this.busy)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuotaState&&(identical(other.snapshot, _this.snapshot) || other.snapshot == _this.snapshot)&&(identical(other.stale, _this.stale) || other.stale == _this.stale)&&(identical(other.busy, _this.busy) || other.busy == _this.busy)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.next, _this.next) || other.next == _this.next));
 }
 
 
 @override
 int get hashCode {
   final _this = this as QuotaState;
-  return Object.hash(runtimeType,_this.snapshot,_this.stale,_this.busy,_this.error);
+  return Object.hash(runtimeType,_this.snapshot,_this.stale,_this.busy,_this.error,_this.next);
 }
 
 @override
 String toString() {
   final _this = this as QuotaState;
-  return 'QuotaState(snapshot: ${_this.snapshot}, stale: ${_this.stale}, busy: ${_this.busy}, error: ${_this.error})';
+  return 'QuotaState(snapshot: ${_this.snapshot}, stale: ${_this.stale}, busy: ${_this.busy}, error: ${_this.error}, next: ${_this.next})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $QuotaStateCopyWith<$Res>  {
   factory $QuotaStateCopyWith(QuotaState value, $Res Function(QuotaState) _then) = _$QuotaStateCopyWithImpl;
 @useResult
 $Res call({
- Snapshot? snapshot, bool stale, bool busy, Failure? error
+ Snapshot? snapshot, bool stale, bool busy, Failure? error, DateTime? next
 });
 
 
@@ -68,13 +68,14 @@ class _$QuotaStateCopyWithImpl<$Res>
 
 /// Create a copy of QuotaState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? snapshot = freezed,Object? stale = null,Object? busy = null,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? snapshot = freezed,Object? stale = null,Object? busy = null,Object? error = freezed,Object? next = freezed,}) {
   return _then(QuotaState(
 snapshot: freezed == snapshot ? _self.snapshot : snapshot // ignore: cast_nullable_to_non_nullable
 as Snapshot?,stale: null == stale ? _self.stale : stale // ignore: cast_nullable_to_non_nullable
 as bool,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as Failure?,
+as Failure?,next: freezed == next ? _self.next : next // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 /// Create a copy of QuotaState
@@ -171,10 +172,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Snapshot? snapshot,  bool stale,  bool busy,  Failure? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Snapshot? snapshot,  bool stale,  bool busy,  Failure? error,  DateTime? next)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _QuotaState() when $default != null:
-return $default(_that.snapshot,_that.stale,_that.busy,_that.error);case _:
+return $default(_that.snapshot,_that.stale,_that.busy,_that.error,_that.next);case _:
   return orElse();
 
 }
@@ -192,10 +193,10 @@ return $default(_that.snapshot,_that.stale,_that.busy,_that.error);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Snapshot? snapshot,  bool stale,  bool busy,  Failure? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Snapshot? snapshot,  bool stale,  bool busy,  Failure? error,  DateTime? next)  $default,) {final _that = this;
 switch (_that) {
 case _QuotaState():
-return $default(_that.snapshot,_that.stale,_that.busy,_that.error);case _:
+return $default(_that.snapshot,_that.stale,_that.busy,_that.error,_that.next);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -212,10 +213,10 @@ return $default(_that.snapshot,_that.stale,_that.busy,_that.error);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Snapshot? snapshot,  bool stale,  bool busy,  Failure? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Snapshot? snapshot,  bool stale,  bool busy,  Failure? error,  DateTime? next)?  $default,) {final _that = this;
 switch (_that) {
 case _QuotaState() when $default != null:
-return $default(_that.snapshot,_that.stale,_that.busy,_that.error);case _:
+return $default(_that.snapshot,_that.stale,_that.busy,_that.error,_that.next);case _:
   return null;
 
 }
@@ -226,14 +227,15 @@ return $default(_that.snapshot,_that.stale,_that.busy,_that.error);case _:
 /// @nodoc
 
 
-class _QuotaState implements QuotaState {
-  const _QuotaState({this.snapshot, this.stale = false, this.busy = false, this.error});
+class _QuotaState extends QuotaState {
+  const _QuotaState({this.snapshot, this.stale = false, this.busy = false, this.error, this.next}): super._();
   
 
 @override final  Snapshot? snapshot;
 @override@JsonKey() final  bool stale;
 @override@JsonKey() final  bool busy;
 @override final  Failure? error;
+@override final  DateTime? next;
 
 /// Create a copy of QuotaState
 /// with the given fields replaced by the non-null parameter values.
@@ -245,18 +247,18 @@ _$QuotaStateCopyWith<_QuotaState> get copyWith => __$QuotaStateCopyWithImpl<_Quo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _QuotaState&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&(identical(other.stale, stale) || other.stale == stale)&&(identical(other.busy, busy) || other.busy == busy)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _QuotaState&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&(identical(other.stale, stale) || other.stale == stale)&&(identical(other.busy, busy) || other.busy == busy)&&(identical(other.error, error) || other.error == error)&&(identical(other.next, next) || other.next == next));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,snapshot,stale,busy,error);
+    return Object.hash(runtimeType,snapshot,stale,busy,error,next);
 }
 
 @override
 String toString() {
-    return 'QuotaState(snapshot: $snapshot, stale: $stale, busy: $busy, error: $error)';
+    return 'QuotaState(snapshot: $snapshot, stale: $stale, busy: $busy, error: $error, next: $next)';
 }
 
 
@@ -267,7 +269,7 @@ abstract mixin class _$QuotaStateCopyWith<$Res> implements $QuotaStateCopyWith<$
   factory _$QuotaStateCopyWith(_QuotaState value, $Res Function(_QuotaState) _then) = __$QuotaStateCopyWithImpl;
 @override @useResult
 $Res call({
- Snapshot? snapshot, bool stale, bool busy, Failure? error
+ Snapshot? snapshot, bool stale, bool busy, Failure? error, DateTime? next
 });
 
 
@@ -284,13 +286,14 @@ class __$QuotaStateCopyWithImpl<$Res>
 
 /// Create a copy of QuotaState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? snapshot = freezed,Object? stale = null,Object? busy = null,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? snapshot = freezed,Object? stale = null,Object? busy = null,Object? error = freezed,Object? next = freezed,}) {
   return _then(_QuotaState(
 snapshot: freezed == snapshot ? _self.snapshot : snapshot // ignore: cast_nullable_to_non_nullable
 as Snapshot?,stale: null == stale ? _self.stale : stale // ignore: cast_nullable_to_non_nullable
 as bool,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as Failure?,
+as Failure?,next: freezed == next ? _self.next : next // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 
