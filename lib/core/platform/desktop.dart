@@ -12,6 +12,7 @@ import 'package:local_notifier/local_notifier.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 
 import '../../features/settings/presentation/settings_bloc.dart';
+import '../../features/quota/domain/quota.dart';
 import '../../features/quota/presentation/quota_bloc.dart';
 import '../errors/failure.dart';
 
@@ -22,6 +23,19 @@ abstract interface class Desktop implements Startup {
   Future<void> quit();
   Future<void> minimize();
   bool get available;
+}
+
+String _quotaIcon(QuotaBucket bucket) {
+  if (bucket.remaining == 0) return 'quota/empty';
+  final percent = bucket.remainingPercent;
+  // Reserve the empty icon for actual exhaustion, even below 2.5%.
+  final level = (percent / 5).round().clamp(1, 20) * 5;
+  final color = switch (percent) {
+    < 10 => 'critical',
+    < 25 => 'low',
+    _ => 'healthy',
+  };
+  return 'quota/$color-$level';
 }
 
 class NativeDesktop with WindowListener, TrayListener implements Desktop {
@@ -162,6 +176,7 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
   }
 
   Future<void> _pending = Future.value();
+  String? _windowIcon;
   @override
   Future<void> update(QuotaState? state, Preferences prefs) =>
       _pending = _pending.then((_) => _update(state, prefs));
@@ -177,14 +192,19 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
         ? 'stale'
         : main == null
         ? 'off'
-        : main.remaining == 0
-        ? 'empty'
-        : main.remainingPercent < prefs.threshold
-        ? 'low'
-        : 'healthy';
+        : _quotaIcon(main);
     final label = state == null
         ? 'Sign in required'
-        : 'Account   ${main?.percent ?? '—'}   ·   ${state.status}';
+        : 'Account   ${main == null ? '—' : '${main.percent} remaining'}   ·   ${state.status}';
+    // The running window can have a taskbar icon even without a tray host.
+    if (_windowIcon != icon) {
+      try {
+        await _window.setIcon('assets/$icon.${_windows ? 'ico' : 'png'}');
+        _windowIcon = icon;
+      } catch (_) {
+        // A desktop that rejects window icons can still support tray icons.
+      }
+    }
     try {
       available = await _supported();
       if (available) {

@@ -12,6 +12,12 @@ A Flutter desktop client for CLIRelay portal users on Linux and Windows. Compani
 
 With **Background monitoring** and **Minimize to tray on close** enabled, closing the window hides it if the tray is available. On Windows, click the CLIRelay icon in the notification area to reopen the window. Check the hidden icons menu if needed. Right-click the icon and choose **Quit** to stop Companion. On Linux a StatusNotifier host is required, for example the GNOME AppIndicator extension. Without one, minimize to the taskbar to keep monitoring. Launching again activates the existing window on a normal desktop session. Notifications depend on OS permissions and desktop support for actions.
 
+### Reading the quota icon
+
+The colored fill in the CLIRelay logo shows the lowest remaining account quota in 5% steps. It turns orange below 25% and red below 10%, using the exact percentage before rounding. An empty red outline means the quota is exhausted. The notification threshold is independent.
+
+Look for the icon in the system tray or on the running app’s taskbar button. Some desktops, especially Wayland docks and pinned launchers, always show the installed app icon. Signed-out, paused, unavailable and stale states keep their status icons.
+
 ## Updates
 
 Companion checks [GitHub Releases](https://github.com/fmotalleb/clirelay-desktop/releases) on launch and every 12 hours, even before sign-in or while minimized. A newer compatible release appears in a banner with release notes and a **Download** button. The app sends one desktop notification per version and installer digest when update alerts are enabled.
