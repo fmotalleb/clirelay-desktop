@@ -18,9 +18,13 @@ Companion checks [GitHub Releases](https://github.com/fmotalleb/clirelay-desktop
 
 Choose **Download** to fetch the installer. After SHA-256 verification, choose **Install update** and confirm to launch the system installer. No download or installation starts automatically. Open **Settings → About** to disable automatic checks, check manually, change the trusted feed or opt into prereleases. Notification preferences are independent of checking.
 
-## Codex
+## Clients
 
-Open **Codex** and choose **Set up Codex** or **Set up again**. Select an active key and load models directly in the form. Repeat setup starts with your existing integration settings. Choosing a different key or model here leaves the dashboard selection unchanged. CLI mode creates a named profile, Desktop changes root defaults, and Both applies both changes. The provider and profile default to `clirelay`. Choose unused identifiers if those names already exist. Run the CLI with `codex --profile clirelay` for the default named profile. Desktop uses the shared root settings where the installed version supports them.
+The **Clients** section currently supports Codex CLI and Desktop.
+
+### Codex
+
+Open **Clients** → **Codex** and choose **Set up Codex** or **Set up again**. Select an active key and load models directly in the form. Repeat setup starts with your existing integration settings. Choosing a different key or model here leaves the dashboard selection unchanged. CLI mode creates a named profile, Desktop changes root defaults, and Both applies both changes. The provider and profile default to `clirelay`. Choose unused identifiers if those names already exist. Run the CLI with `codex --profile clirelay` for the default named profile. Desktop uses the shared root settings where the installed version supports them.
 
 Review the provider, model, environment scope and replacement warning before confirming. Switching a selection in Companion does not rewrite Codex. A saved integration remains independent of the portal session.
 

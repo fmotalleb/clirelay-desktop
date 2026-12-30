@@ -7,6 +7,7 @@ import '../../authentication/domain/auth.dart';
 import '../../authentication/presentation/auth_bloc.dart';
 import '../../updates/data/releases.dart';
 import '../../updates/presentation/update_bloc.dart';
+import '../../../app/router/routes.dart';
 import '../../../core/platform/desktop.dart';
 import '../../../core/storage/database.dart';
 import '../../notifications/data/notifications.dart';
@@ -27,7 +28,7 @@ Future<void> signOut(BuildContext context) async {
         ),
         TextButton(
           onPressed: () => Navigator.pop(c, false),
-          child: const Text('Review Codex'),
+          child: const Text('Review clients'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(c, true),
@@ -43,7 +44,7 @@ Future<void> signOut(BuildContext context) async {
     context.read<AuthBloc>().add(const Logout());
   }
   if (leave == false) {
-    context.go('/codex');
+    context.go(Destination.clients.path);
   }
 }
 

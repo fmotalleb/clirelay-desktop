@@ -5,7 +5,7 @@ import '../features/updates/data/releases.dart';
 import '../features/updates/presentation/update_bloc.dart';
 import '../features/updates/presentation/update_banner.dart';
 import '../features/codex/presentation/codex_bloc.dart';
-import '../features/codex/presentation/page.dart';
+import '../features/clients/presentation/clients_page.dart';
 import '../features/codex/data/integration.dart';
 
 import 'dart:async';
@@ -156,6 +156,9 @@ class _WorkspaceState extends State<Workspace> {
     routes: [
       GoRoute(
         path: '/:section',
+        redirect: (_, state) => state.pathParameters['section'] == 'codex'
+            ? Destination.clients.path
+            : null,
         pageBuilder: (context, state) {
           final section = state.pathParameters['section'];
           final destination = section == 'setup'
@@ -434,7 +437,10 @@ class _WorkspaceState extends State<Workspace> {
                       threshold: prefs.threshold,
                     ),
                     Destination.activity => const ActivityPage(),
-                    Destination.codex => CodexPage(widget.account.base, now),
+                    Destination.clients => ClientsPage(
+                      widget.account.base,
+                      now,
+                    ),
                     Destination.settings => SettingsPage(
                       widget.account,
                       db,

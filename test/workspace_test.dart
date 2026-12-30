@@ -221,10 +221,17 @@ void main() {
         expect(find.textContaining('Newest available'), findsOneWidget);
         await tap(find.byTooltip('Activity'));
         expectSameWorkspace();
-        await tap(find.byTooltip('Codex'));
+        expect(find.byTooltip('Codex'), findsNothing);
+        await tap(find.byTooltip('Clients'));
         expectSameWorkspace();
+        expect(find.text('Clients'), findsWidgets);
+        expect(find.text('Codex'), findsOneWidget);
+        expect(find.byType(ExpansionTile), findsOneWidget);
         expect(find.text('Restore previous settings'), findsOneWidget);
         await tap(find.text('Set up again'));
+        await tap(find.text('Codex'));
+        expect(find.text('Preview changes'), findsNothing);
+        await tap(find.text('Codex'));
         expect(find.text('gateway'), findsOneWidget);
         expect(find.text('work'), findsOneWidget);
         expect(
@@ -276,6 +283,14 @@ void main() {
         await tester.pumpAndSettle();
         expectSameWorkspace();
         expect(find.text('Reauthenticate'), findsOneWidget);
+        await tap(find.byTooltip('Sign out'));
+        await tap(find.text('Review clients'));
+        expectSameWorkspace();
+        expect(find.text('Set up Codex'), findsOneWidget);
+        commands.add('codex');
+        await tester.pumpAndSettle();
+        expectSameWorkspace();
+        expect(find.text('Set up Codex'), findsOneWidget);
         await tap(find.byTooltip('Sign out'));
         await tap(find.widgetWithText(FilledButton, 'Sign out'));
         expect(find.text('Sign in'), findsOneWidget);

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 enum Destination {
   overview('Overview', Icons.space_dashboard_outlined),
   keys('API Keys', Icons.key_outlined),
-  codex('Codex', Icons.terminal),
+  clients('Clients', Icons.apps_outlined),
   activity('Activity', Icons.history),
   settings('Settings', Icons.settings_outlined);
 

@@ -1,6 +1,6 @@
 import '../../settings/presentation/settings.dart';
 import '../../settings/presentation/settings_bloc.dart';
-import '../../codex/presentation/page.dart';
+import '../../clients/presentation/clients_page.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,7 +30,7 @@ class _SetupState extends State<Setup> {
     const labels = [
       'Verify account',
       'Select an API key',
-      'Optional Codex integration',
+      'Optional client setup',
       'Monitoring',
       'Notification threshold',
       'Startup preferences',
@@ -59,7 +59,7 @@ class _SetupState extends State<Setup> {
               ),
           ]),
         if (step == 1) KeysPage(widget.now),
-        if (step == 2) CodexPage(widget.account.base, widget.now),
+        if (step == 2) ClientsPage(widget.account.base, widget.now),
         if (step == 3) const MonitoringPanel(),
         if (step == 4) const NotificationPanel(),
         if (step == 5) const Panel([StartupOptions()]),
