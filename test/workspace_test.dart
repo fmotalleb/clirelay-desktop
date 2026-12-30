@@ -19,6 +19,7 @@ import 'package:clirelay_companion/features/api_keys/data/key_repository.dart';
 import 'package:clirelay_companion/features/notifications/data/notifications.dart';
 import 'package:clirelay_companion/features/settings/presentation/settings_bloc.dart';
 import 'package:clirelay_companion/features/codex/data/integration.dart';
+import 'package:clirelay_companion/features/codex/domain/config.dart';
 import 'package:clirelay_companion/features/updates/data/releases.dart';
 
 class TestDatabase extends Mock implements Database {}
@@ -27,7 +28,40 @@ class FakeDesktop extends Mock implements Desktop {}
 
 class FakePortal extends Mock implements Portal {}
 
-class FakeFiles extends Mock implements Integration {}
+class FakeFiles implements Integration {
+  Choice? managed = (
+    base: 'https://test',
+    id: 'first',
+    model: 'custom-model',
+    mode: Mode.cli,
+    provider: 'gateway',
+    profile: 'work',
+    exposure: Exposure.external,
+  );
+  final applied = <CodexChange>[];
+
+  @override
+  Future<CodexStatus> inspect() async =>
+      CodexStatus('/test/config.toml', managed: managed, backup: 'test.bak');
+
+  @override
+  Future<Preview> preview(CodexChange change) async => (
+    text: 'Example preview',
+    change: change,
+    before: '',
+    variable: '',
+    installation: null,
+  );
+
+  @override
+  Future<void> apply(Preview preview) async {
+    applied.add(preview.change);
+    managed = switch (preview.change) {
+      Configure(:final choice) => choice,
+      Restore() => null,
+    };
+  }
+}
 
 class FakeReleases extends Mock implements Releases {}
 
@@ -77,7 +111,6 @@ void main() {
         when(portal.summary).thenAnswer((_) async => {'found': true});
         when(() => keys.models('second'))
             .thenAnswer((_) async => ['newest', 'old']);
-        when(codex.inspect).thenAnswer((_) async => 'not configured');
         final releases = FakeReleases();
         final release = (
           version: Version(1, 2, 3),
@@ -189,6 +222,41 @@ void main() {
         await tap(find.byTooltip('Activity'));
         expectSameWorkspace();
         await tap(find.byTooltip('Codex'));
+        expectSameWorkspace();
+        expect(find.text('Restore previous settings'), findsOneWidget);
+        await tap(find.text('Set up again'));
+        expect(find.text('gateway'), findsOneWidget);
+        expect(find.text('work'), findsOneWidget);
+        expect(
+          find.textContaining('Last selected   custom-model'),
+          findsOneWidget,
+        );
+        await tap(find.text('Preview changes'));
+        expect(find.text('Review Codex changes'), findsOneWidget);
+        await tap(find.text('Cancel'));
+        expect(codex.applied, isEmpty);
+        await tap(find.byType(DropdownButton<String>));
+        await tap(find.text('second').last);
+        await tap(find.text('Load models'));
+        await tap(find.text('Preview changes'));
+        await tap(find.text('Apply changes'));
+        expect(codex.managed?.id, 'second');
+        expect(codex.managed?.model, 'newest');
+        expect(codex.managed?.mode, Mode.cli);
+        expect(codex.managed?.exposure, Exposure.external);
+        expect(codex.managed?.profile, 'work');
+        expect(codex.managed?.provider, 'gateway');
+        await tap(find.text('Restore Codex defaults'));
+        expect(find.text('Restore Codex defaults?'), findsOneWidget);
+        await tap(find.text('Cancel'));
+        expect(codex.applied, hasLength(1));
+        await tap(find.text('Restore Codex defaults'));
+        await tap(find.text('Restore'));
+        expect(codex.applied.last, Restore.defaults);
+        expect(find.text('Restore previous settings'), findsNothing);
+        expect(find.textContaining('Codex defaults restored'), findsOneWidget);
+        await tap(find.text('Set up Codex'));
+        await tap(find.text('Cancel setup'));
         expectSameWorkspace();
         await tap(find.byTooltip('Settings'));
         expectSameWorkspace();

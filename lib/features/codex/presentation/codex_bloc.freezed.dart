@@ -123,11 +123,11 @@ return confirm(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  inspect,TResult Function( Choice? choice)?  preview,TResult Function( Preview preview)?  confirm,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  inspect,TResult Function( CodexChange change)?  preview,TResult Function( Preview preview)?  confirm,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case Inspect() when inspect != null:
 return inspect();case Prepare() when preview != null:
-return preview(_that.choice);case Apply() when confirm != null:
+return preview(_that.change);case Apply() when confirm != null:
 return confirm(_that.preview);case _:
   return orElse();
 
@@ -146,11 +146,11 @@ return confirm(_that.preview);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  inspect,required TResult Function( Choice? choice)  preview,required TResult Function( Preview preview)  confirm,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  inspect,required TResult Function( CodexChange change)  preview,required TResult Function( Preview preview)  confirm,}) {final _that = this;
 switch (_that) {
 case Inspect():
 return inspect();case Prepare():
-return preview(_that.choice);case Apply():
+return preview(_that.change);case Apply():
 return confirm(_that.preview);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -165,11 +165,11 @@ return confirm(_that.preview);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  inspect,TResult? Function( Choice? choice)?  preview,TResult? Function( Preview preview)?  confirm,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  inspect,TResult? Function( CodexChange change)?  preview,TResult? Function( Preview preview)?  confirm,}) {final _that = this;
 switch (_that) {
 case Inspect() when inspect != null:
 return inspect();case Prepare() when preview != null:
-return preview(_that.choice);case Apply() when confirm != null:
+return preview(_that.change);case Apply() when confirm != null:
 return confirm(_that.preview);case _:
   return null;
 
@@ -214,10 +214,10 @@ String toString() {
 
 
 class Prepare implements CodexAction {
-  const Prepare(this.choice);
+  const Prepare(this.change);
   
 
- final  Choice? choice;
+ final  CodexChange change;
 
 /// Create a copy of CodexAction
 /// with the given fields replaced by the non-null parameter values.
@@ -229,18 +229,18 @@ $PrepareCopyWith<Prepare> get copyWith => _$PrepareCopyWithImpl<Prepare>(this, _
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is Prepare&&(identical(other.choice, choice) || other.choice == choice));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Prepare&&(identical(other.change, change) || other.change == change));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,choice);
+    return Object.hash(runtimeType,change);
 }
 
 @override
 String toString() {
-    return 'CodexAction.preview(choice: $choice)';
+    return 'CodexAction.preview(change: $change)';
 }
 
 
@@ -251,7 +251,7 @@ abstract mixin class $PrepareCopyWith<$Res> implements $CodexActionCopyWith<$Res
   factory $PrepareCopyWith(Prepare value, $Res Function(Prepare) _then) = _$PrepareCopyWithImpl;
 @useResult
 $Res call({
- Choice? choice
+ CodexChange change
 });
 
 
@@ -268,10 +268,10 @@ class _$PrepareCopyWithImpl<$Res>
 
 /// Create a copy of CodexAction
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? choice = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? change = null,}) {
   return _then(Prepare(
-freezed == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
-as Choice?,
+null == change ? _self.change : change // ignore: cast_nullable_to_non_nullable
+as CodexChange,
   ));
 }
 
@@ -349,7 +349,7 @@ as Preview,
 /// @nodoc
 mixin _$CodexState {
 
- String get status; bool get busy; Preview? get preview; Failure? get error; String? get result;
+ CodexStatus? get status; bool get busy; Preview? get preview; Failure? get error; String? get result;
 /// Create a copy of CodexState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -385,7 +385,7 @@ abstract mixin class $CodexStateCopyWith<$Res>  {
   factory $CodexStateCopyWith(CodexState value, $Res Function(CodexState) _then) = _$CodexStateCopyWithImpl;
 @useResult
 $Res call({
- String status, bool busy, Preview? preview, Failure? error, String? result
+ CodexStatus? status, bool busy, Preview? preview, Failure? error, String? result
 });
 
 
@@ -402,10 +402,10 @@ class _$CodexStateCopyWithImpl<$Res>
 
 /// Create a copy of CodexState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? busy = null,Object? preview = freezed,Object? error = freezed,Object? result = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = freezed,Object? busy = null,Object? preview = freezed,Object? error = freezed,Object? result = freezed,}) {
   return _then(CodexState(
-status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
+status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as CodexStatus?,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,preview: freezed == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
 as Preview?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as Failure?,result: freezed == result ? _self.result : result // ignore: cast_nullable_to_non_nullable
@@ -494,7 +494,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String status,  bool busy,  Preview? preview,  Failure? error,  String? result)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( CodexStatus? status,  bool busy,  Preview? preview,  Failure? error,  String? result)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CodexState() when $default != null:
 return $default(_that.status,_that.busy,_that.preview,_that.error,_that.result);case _:
@@ -515,7 +515,7 @@ return $default(_that.status,_that.busy,_that.preview,_that.error,_that.result);
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String status,  bool busy,  Preview? preview,  Failure? error,  String? result)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( CodexStatus? status,  bool busy,  Preview? preview,  Failure? error,  String? result)  $default,) {final _that = this;
 switch (_that) {
 case _CodexState():
 return $default(_that.status,_that.busy,_that.preview,_that.error,_that.result);case _:
@@ -535,7 +535,7 @@ return $default(_that.status,_that.busy,_that.preview,_that.error,_that.result);
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String status,  bool busy,  Preview? preview,  Failure? error,  String? result)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( CodexStatus? status,  bool busy,  Preview? preview,  Failure? error,  String? result)?  $default,) {final _that = this;
 switch (_that) {
 case _CodexState() when $default != null:
 return $default(_that.status,_that.busy,_that.preview,_that.error,_that.result);case _:
@@ -550,10 +550,10 @@ return $default(_that.status,_that.busy,_that.preview,_that.error,_that.result);
 
 
 class _CodexState implements CodexState {
-  const _CodexState({this.status = '', this.busy = false, this.preview, this.error, this.result});
+  const _CodexState({this.status, this.busy = false, this.preview, this.error, this.result});
   
 
-@override@JsonKey() final  String status;
+@override final  CodexStatus? status;
 @override@JsonKey() final  bool busy;
 @override final  Preview? preview;
 @override final  Failure? error;
@@ -591,7 +591,7 @@ abstract mixin class _$CodexStateCopyWith<$Res> implements $CodexStateCopyWith<$
   factory _$CodexStateCopyWith(_CodexState value, $Res Function(_CodexState) _then) = __$CodexStateCopyWithImpl;
 @override @useResult
 $Res call({
- String status, bool busy, Preview? preview, Failure? error, String? result
+ CodexStatus? status, bool busy, Preview? preview, Failure? error, String? result
 });
 
 
@@ -608,10 +608,10 @@ class __$CodexStateCopyWithImpl<$Res>
 
 /// Create a copy of CodexState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? busy = null,Object? preview = freezed,Object? error = freezed,Object? result = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = freezed,Object? busy = null,Object? preview = freezed,Object? error = freezed,Object? result = freezed,}) {
   return _then(_CodexState(
-status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
+status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as CodexStatus?,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,preview: freezed == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
 as Preview?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as Failure?,result: freezed == result ? _self.result : result // ignore: cast_nullable_to_non_nullable

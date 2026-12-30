@@ -59,7 +59,7 @@ class _SetupState extends State<Setup> {
               ),
           ]),
         if (step == 1) KeysPage(widget.now),
-        if (step == 2) CodexPage(widget.account.base),
+        if (step == 2) CodexPage(widget.account.base, widget.now),
         if (step == 3) const MonitoringPanel(),
         if (step == 4) const NotificationPanel(),
         if (step == 5) const Panel([StartupOptions()]),

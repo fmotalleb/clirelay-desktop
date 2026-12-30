@@ -20,9 +20,14 @@ Choose **Download** to fetch the installer. After SHA-256 verification, choose *
 
 ## Codex
 
-Select a key, load models, then choose **Codex**. CLI mode creates a named profile, Desktop changes root defaults, and Both applies both changes. The provider and profile default to `clirelay`. Choose unused identifiers if those names already exist. Run the CLI with `codex --profile clirelay` for the default named profile. Desktop uses the shared root settings where the installed version supports them.
+Open **Codex** and choose **Set up Codex** or **Set up again**. Select an active key and load models directly in the form. Repeat setup starts with your existing integration settings. Choosing a different key or model here leaves the dashboard selection unchanged. CLI mode creates a named profile, Desktop changes root defaults, and Both applies both changes. The provider and profile default to `clirelay`. Choose unused identifiers if those names already exist. Run the CLI with `codex --profile clirelay` for the default named profile. Desktop uses the shared root settings where the installed version supports them.
 
-Review the provider, model, environment scope and replacement warning before confirming. Switching a selection in Companion does not rewrite Codex. Use **Restore previous settings** before changing environment scope or signing out if the integration should be removed. A saved integration remains independent of the portal session.
+Review the provider, model, environment scope and replacement warning before confirming. Switching a selection in Companion does not rewrite Codex. A saved integration remains independent of the portal session.
+
+* **Restore previous settings** removes Companion’s changes and brings back the settings from before the first setup, even after multiple reconfigurations. Use this before changing environment scope.
+* **Restore Codex defaults** removes the Companion integration if present and clears the root `model`, `model_provider`, `profile` and `openai_base_url` overrides. It also works on manually configured files. Other providers, named profiles, projects, sign-in data and unrelated settings are preserved.
+
+Both options show a preview and save a private backup when confirmed. If Companion managed the environment variable, both restore its original value. Neither requires an active relay key.
 
 * **User environment** writes `CLIRELAY_API_KEY` in a mode-0600 Linux `$XDG_CONFIG_HOME/environment.d/90-clirelay.conf` file or the Windows user environment. Other processes under your account can read it.
 * **Machine-wide** can expose the key to all users. Linux uses PolicyKit to update an existing regular `/etc/environment`. On Windows this option requires a process explicitly launched with administrator privileges. Only use it if necessary.

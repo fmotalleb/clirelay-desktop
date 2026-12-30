@@ -22,16 +22,33 @@ Directory codexDirectory() {
   );
 }
 
+class CodexStatus {
+  const CodexStatus(
+    this.path, {
+    this.managed,
+    this.backup,
+    this.provider,
+    this.model,
+    this.overrides = const {},
+  });
+  final String path;
+  final Choice? managed;
+  final String? backup, provider, model;
+  final Set<String> overrides;
+  bool get canReset => managed != null || overrides.isNotEmpty;
+}
+
 typedef Preview = ({
   String text,
   String before,
   String variable,
-  Choice? choice,
+  CodexChange change,
+  String? installation,
 });
 
 abstract interface class Integration {
-  Future<String> inspect();
-  Future<Preview> preview(Choice? choice);
+  Future<CodexStatus> inspect();
+  Future<Preview> preview(CodexChange change);
   Future<void> apply(Preview preview);
 }
 
@@ -64,85 +81,142 @@ class CodexFiles implements Integration {
   }
 
   @override
-  Future<String> inspect() async {
+  Future<CodexStatus> inspect() async {
     final meta = await metadata;
     final text = await content(config);
     final parsed = parseConfig(text);
     if (meta == null) {
-      return '${config.path}\n${text.isEmpty ? 'No configuration yet' : 'Current provider · ${parsed['model_provider'] ?? 'default'}'}';
+      if (text.contains(Patch.marker)) throw conflict;
+      return CodexStatus(
+        config.path,
+        provider: parsed['model_provider'] as String?,
+        model: parsed['model'] as String?,
+        overrides: parsed.keys.where(routingKeys.contains).toSet(),
+      );
     }
-    (await _patch(meta)).undo(text);
-    return '${config.path}\nManaged · ${meta['mode']} · ${meta['model']} · key ${meta['id']} · ${meta['scope']} environment\nBackup · config.toml.${meta['backup']}.bak';
+    final patch = await _patch(meta);
+    patch.undo(text);
+    // Read the original identifiers from the verified sidecar, including
+    // installations created before repeat setup was available.
+    final tables = parseConfig(patch.tables);
+    final providers = object(tables['model_providers']);
+    final provider = providers.keys.single;
+    final endpoint = providers[provider]['base_url'] as String;
+    return CodexStatus(
+      config.path,
+      backup: 'config.toml.${meta['backup']}.bak',
+      managed: (
+        base: endpoint.substring(0, endpoint.length - '/v1/'.length),
+        provider: provider,
+        profile: tables['profiles'] == null
+            ? 'clirelay'
+            : object(tables['profiles']).keys.single,
+        id: meta['id'] as String,
+        model: meta['model'] as String,
+        mode: Mode.values.byName(meta['mode']),
+        exposure: Exposure.values.byName(meta['scope']),
+      ),
+    );
   }
 
   Future<
-    ({String original, Patch? patch, String? prior, Exposure scope, Json? meta})
+    ({
+      String next,
+      Patch? patch,
+      String? prior,
+      Exposure scope,
+      Json? meta,
+      String summary,
+    })
   >
-  _read(String current, Choice? c) async {
+  _plan(String current, CodexChange change) async {
     final meta = await metadata;
-    if (c == null && meta == null) {
-      throw conflict;
-    }
+    final choice = change is Configure ? change.choice : null;
+    if (change == Restore.previous && meta == null) throw conflict;
     final scope = meta == null
-        ? c!.exposure
+        ? choice?.exposure ?? Exposure.external
         : Exposure.values.byName(meta['scope']);
-    if (c != null && scope != c.exposure) {
-      throw conflict;
-    }
+    if (choice != null && scope != choice.exposure) throw conflict;
     final original = meta == null
         ? current
         : (await _patch(meta)).undo(current);
-    final patch = c == null ? null : Patch.plan(original, c);
-    final prior = await env.read(scope);
-    if (meta != null && digest(prior) != meta['variable']) {
-      throw conflict;
+    final prior = scope == Exposure.external ? null : await env.read(scope);
+    if (meta != null && digest(prior) != meta['variable']) throw conflict;
+
+    Patch? patch;
+    final String next, summary;
+    switch (change) {
+      case Configure(:final choice):
+        patch = Patch.plan(original, choice);
+        next = patch.apply(original);
+        summary =
+            'API key ID · ${choice.id}\n'
+            '${patch.lines.isEmpty ? '' : 'Replace existing root settings: ${patch.lines.keys.join(', ')}\n'}'
+            '${patch.root}${patch.tables}';
+      case Restore.previous:
+        next = original;
+        summary = 'Remove the Companion integration and restore the settings from before setup.';
+      case Restore.defaults:
+        next = restoreDefaults(original);
+        final removed = parseConfig(original).keys.where(routingKeys.contains);
+        summary =
+            '${meta == null ? '' : 'Remove the Companion integration.\n'}'
+            '${removed.isEmpty ? '' : 'Clear root overrides: ${removed.join(', ')}.\n'}'
+            'Use Codex built-in defaults. Keep other providers, named profiles, projects and sign-in data.';
     }
     return (
-      original: original,
+      next: next,
       patch: patch,
       prior: prior,
       scope: scope,
       meta: meta,
+      summary: summary,
     );
   }
 
   @override
-  Future<Preview> preview(Choice? choice) async {
-    if (choice != null) {
+  Future<Preview> preview(CodexChange change) async {
+    if (change case Configure(:final choice)) {
       await keys.verify(choice.id, choice.model);
     }
     final current = await content(config);
-    final info = await _read(current, choice);
-    final patch = info.patch;
-    patch?.apply(info.original);
-    final summary = patch == null
-        ? 'Remove managed provider and restore previous defaults and environment.'
-        : '${patch.lines.isEmpty ? '' : 'Replace existing root settings: ${patch.lines.keys.join(', ')}\n'}${patch.root}${patch.tables}';
-    final variable = info.scope == Exposure.external
-        ? 'Set CLIRELAY_API_KEY yourself before starting Codex.'
-        : '${info.scope.name} environment · ${info.prior == null ? 'set' : 'replace existing'} CLIRELAY_API_KEY (masked).';
+    final info = await _plan(current, change);
+    final variable = switch (change) {
+      Configure() when info.scope == Exposure.external =>
+        'Set CLIRELAY_API_KEY yourself before starting Codex.',
+      Configure() =>
+        '${info.scope.name} environment · ${info.prior == null ? 'set' : 'replace existing'} CLIRELAY_API_KEY (masked).',
+      Restore() when info.scope == Exposure.external =>
+        'Leave environment variables unchanged.',
+      Restore() =>
+        'Restore CLIRELAY_API_KEY in the ${info.scope.name} environment to its state before setup.',
+    };
     return (
       text:
-          '$summary\n$variable\nA private backup will be saved in ${home.path}.',
+          '${info.summary}\n$variable\nA private backup will be saved in ${home.path}.',
       before: digest(current),
       variable: digest(info.prior),
-      choice: choice,
+      change: change,
+      installation: info.meta?['backup'] as String?,
     );
   }
 
   @override
   Future<void> apply(Preview preview) async {
-    final c = preview.choice;
+    final change = preview.change;
+    final c = change is Configure ? change.choice : null;
     final key = c == null ? null : await keys.verify(c.id, c.model);
     final current = await content(config);
-    if (digest(current) != preview.before) {
+    if (digest(current) != preview.before) throw conflict;
+    final info = await _plan(current, change);
+    if (digest(info.prior) != preview.variable ||
+        info.meta?['backup'] != preview.installation) {
       throw conflict;
     }
-    final info = await _read(current, c);
-    if (digest(info.prior) != preview.variable) {
-      throw conflict;
+    final next = info.next;
+    if (change == Restore.defaults && info.meta == null && current == next) {
+      return;
     }
-    final next = info.patch?.apply(info.original) ?? info.original;
     final stamp = time.now().microsecondsSinceEpoch.toString();
     await atomic(File('${config.path}.$stamp.bak'), current);
     final patchText = jsonEncode(info.patch);
@@ -162,13 +236,13 @@ class CodexFiles implements Integration {
         await vault.save(slot, jsonEncode({'previous': info.prior}));
       }
     }
-    await env.write(info.scope, info.prior, value);
+    if (!external) await env.write(info.scope, info.prior, value);
     var written = false;
     try {
       await atomic(config, next, expected: current);
       written = true;
       if (c == null) {
-        await db.clear('codex', slot);
+        if (info.meta != null) await db.clear('codex', slot);
       } else {
         await db.put('codex', slot, {
           'scope': c.exposure.name,
@@ -184,7 +258,7 @@ class CodexFiles implements Integration {
       if (written) {
         await atomic(config, current, expected: next);
       }
-      await env.write(info.scope, value, info.prior);
+      if (!external) await env.write(info.scope, value, info.prior);
       rethrow;
     }
     if (c == null && !external) {

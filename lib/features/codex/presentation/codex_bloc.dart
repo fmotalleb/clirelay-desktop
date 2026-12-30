@@ -10,14 +10,14 @@ part 'codex_bloc.freezed.dart';
 @freezed
 sealed class CodexAction with _$CodexAction {
   const factory CodexAction.inspect() = Inspect;
-  const factory CodexAction.preview(Choice? choice) = Prepare;
+  const factory CodexAction.preview(CodexChange change) = Prepare;
   const factory CodexAction.confirm(Preview preview) = Apply;
 }
 
 @freezed
 abstract class CodexState with _$CodexState {
   const factory CodexState({
-    @Default('') String status,
+    CodexStatus? status,
     @Default(false) bool busy,
     Preview? preview,
     Failure? error,
@@ -34,11 +34,11 @@ class CodexBloc extends Bloc<CodexAction, CodexState> {
         switch (event) {
           case Inspect():
             emit(CodexState(status: await files.inspect()));
-          case Prepare(:final choice):
+          case Prepare(:final change):
             emit(
               CodexState(
                 status: state.status,
-                preview: await files.preview(choice),
+                preview: await files.preview(change),
               ),
             );
           case Apply(:final preview):
@@ -49,16 +49,18 @@ class CodexBloc extends Bloc<CodexAction, CodexState> {
             emit(
               CodexState(
                 status: await files.inspect(),
-                result: preview.choice == null
-                    ? 'Configuration restored'
-                    : 'Configuration updated',
+                result: switch (preview.change) {
+                  Restore.defaults => 'Codex defaults restored',
+                  Restore.previous => 'Previous settings restored',
+                  Configure() => 'Configuration updated',
+                },
               ),
             );
         }
       } catch (e) {
         emit(
           CodexState(
-            status: state.status,
+            status: event is Inspect ? null : state.status,
             error: Failure.from(e, Problem.permission),
           ),
         );

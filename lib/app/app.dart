@@ -310,10 +310,7 @@ class _WorkspaceState extends State<Workspace> {
           ),
         ),
         BlocProvider.value(value: quota),
-        BlocProvider(
-          create: (_) =>
-              CodexBloc(widget.services<Integration>())..add(const Inspect()),
-        ),
+        BlocProvider(create: (_) => CodexBloc(widget.services<Integration>())),
       ],
       child: MultiBlocListener(
         listeners: [
@@ -437,7 +434,7 @@ class _WorkspaceState extends State<Workspace> {
                       threshold: prefs.threshold,
                     ),
                     Destination.activity => const ActivityPage(),
-                    Destination.codex => CodexPage(widget.account.base),
+                    Destination.codex => CodexPage(widget.account.base, now),
                     Destination.settings => SettingsPage(
                       widget.account,
                       db,

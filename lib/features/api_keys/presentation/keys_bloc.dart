@@ -29,12 +29,30 @@ sealed class KeyAction with _$KeyAction {
 
 class KeysBloc extends Bloc<KeyAction, Selection> {
   KeysBloc(
-    this.repository,
+    KeyRepository repository,
     Database db,
     String scope,
     Clock clock,
     Selection initial,
-  ) : super(initial) {
+  ) : this._(
+        repository,
+        clock,
+        initial,
+        (selection) => db.put(scope, 'selection', {
+          'id': selection.id,
+          'model': selection.model,
+        }),
+      );
+
+  // Editing Codex should not change the key used by the dashboard.
+  KeysBloc draft(Selection initial) => KeysBloc._(repository, clock, initial);
+
+  KeysBloc._(
+    this.repository,
+    this.clock,
+    Selection initial, [
+    Future<void> Function(Selection)? persist,
+  ]) : super(initial) {
     on<KeyAction>((action, emit) async {
       try {
         switch (action) {
@@ -70,10 +88,7 @@ class KeysBloc extends Bloc<KeyAction, Selection> {
             emit(state.copyWith(model: model));
         }
         if (!emit.isDone) {
-          await db.put(scope, 'selection', {
-            'id': state.id,
-            'model': state.model,
-          });
+          await persist?.call(state);
         }
       } catch (e) {
         emit(state.copyWith(loading: false, error: Failure.from(e)));
@@ -81,4 +96,5 @@ class KeysBloc extends Bloc<KeyAction, Selection> {
     }, transformer: sequential());
   }
   final KeyRepository repository;
+  final Clock clock;
 }

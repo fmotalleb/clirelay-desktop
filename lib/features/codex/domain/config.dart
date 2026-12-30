@@ -17,6 +17,20 @@ typedef Choice = ({
   Mode mode,
   Exposure exposure,
 });
+
+sealed class CodexChange {
+  const CodexChange();
+}
+
+final class Configure extends CodexChange {
+  const Configure(this.choice);
+  final Choice choice;
+}
+
+enum Restore implements CodexChange { previous, defaults }
+
+const routingKeys = {'model', 'model_provider', 'profile', 'openai_base_url'};
+
 const conflict = Failure(Problem.conflict);
 Map<String, dynamic> parseConfig(String text) {
   try {
@@ -24,6 +38,48 @@ Map<String, dynamic> parseConfig(String text) {
   } catch (_) {
     throw conflict;
   }
+}
+
+// Walk complete TOML expressions so a table, embedded string or inline
+// comment that resembles a root assignment is never treated as one.
+String restoreDefaults(String text) {
+  parseConfig(text);
+  if (text.contains(Patch.marker)) {
+    throw conflict;
+  }
+  final out = StringBuffer();
+  var start = 0;
+  while (start < text.length) {
+    final result = TomlExpression.parser.parse(text, start: start);
+    final expression = result.value;
+    if (expression is TomlTable) {
+      out.write(text.substring(start));
+      break;
+    }
+    final end = result.position;
+    final next = end == text.length ? end : end + (text[end] == '\r' ? 2 : 1);
+    if (expression is TomlKeyValuePair &&
+        expression.key.parts.length == 1 &&
+        routingKeys.contains(expression.key.childKey.name)) {
+      if (expression.value is! TomlString) {
+        throw conflict;
+      }
+      final line = text.substring(start, end).trimLeft();
+      final pair = TomlKeyValuePair.parser.parse(line);
+      final comment = line.substring(pair.position).trimLeft();
+      if (comment.isNotEmpty) {
+        out.write(comment + text.substring(end, next));
+      }
+    } else {
+      out.write(text.substring(start, next));
+    }
+    start = next;
+  }
+  final updated = out.toString();
+  if (parseConfig(updated).keys.any(routingKeys.contains)) {
+    throw conflict;
+  }
+  return updated;
 }
 
 class Patch {
