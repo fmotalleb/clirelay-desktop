@@ -83,7 +83,8 @@ void main() {
       final name = switch (level) {
         0 => 'empty',
         < 10 => 'critical-$level',
-        < 25 => 'low-$level',
+        < 20 => 'low-$level',
+        <= 25 => 'warning-$level',
         _ => 'healthy-$level',
       };
       verify(() => tray.setIcon('assets/quota/$name.png')).called(1);
@@ -102,10 +103,14 @@ void main() {
     'window colors use exact quota independent of tray and alerts',
     () async {
       when(() => tray.isSupported).thenReturn(false);
-      await desktop.update(_quota(25), const Preferences(threshold: 40));
+      await desktop.update(_quota(25.1), const Preferences(threshold: 40));
       verify(() => window.setIcon('assets/quota/healthy-25.ico')).called(1);
-      await desktop.update(_quota(24.9), const Preferences());
-      verify(() => window.setIcon('assets/quota/low-25.ico')).called(1);
+      await desktop.update(_quota(25), const Preferences());
+      verify(() => window.setIcon('assets/quota/warning-25.ico')).called(1);
+      await desktop.update(_quota(20), const Preferences());
+      verify(() => window.setIcon('assets/quota/warning-20.ico')).called(1);
+      await desktop.update(_quota(19.9), const Preferences());
+      verify(() => window.setIcon('assets/quota/low-20.ico')).called(1);
       await desktop.update(_quota(10), const Preferences());
       verify(() => window.setIcon('assets/quota/low-10.ico')).called(1);
       await desktop.update(_quota(9.9), const Preferences(threshold: 1));
@@ -138,7 +143,9 @@ void main() {
       'empty',
       'critical-5',
       'critical-10',
-      for (var level = 10; level <= 25; level += 5) 'low-$level',
+      for (var level = 10; level <= 20; level += 5) 'low-$level',
+      'warning-20',
+      'warning-25',
       for (var level = 25; level <= 100; level += 5) 'healthy-$level',
     ]) {
       for (final ext in ['png', 'ico']) {

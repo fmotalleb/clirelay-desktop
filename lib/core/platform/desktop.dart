@@ -32,7 +32,8 @@ String _quotaIcon(QuotaBucket bucket) {
   final level = (percent / 5).round().clamp(1, 20) * 5;
   final color = switch (percent) {
     < 10 => 'critical',
-    < 25 => 'low',
+    < 20 => 'low',
+    <= 25 => 'warning',
     _ => 'healthy',
   };
   return 'quota/$color-$level';

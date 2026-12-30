@@ -14,7 +14,7 @@ With **Background monitoring** and **Minimize to tray on close** enabled, closin
 
 ### Reading the quota icon
 
-The colored fill in the CLIRelay logo shows the lowest remaining account quota in 5% steps. It turns orange below 25% and red below 10%, using the exact percentage before rounding. An empty red outline means the quota is exhausted. The notification threshold is independent.
+The colored fill in the CLIRelay logo shows the lowest remaining account quota in 5% steps. It turns yellow at 25%, orange below 20% and red below 10%, using the exact percentage before rounding. An empty red outline means the quota is exhausted. The notification threshold is independent.
 
 Look for the icon in the system tray or on the running app’s taskbar button. Some desktops, especially Wayland docks and pinned launchers, always show the installed app icon. Signed-out, paused, unavailable and stale states keep their status icons.
 

@@ -36,10 +36,12 @@ def save(name, icon):
 if __name__ == "__main__":
     OUTPUT.mkdir(exist_ok=True)
     save("empty", render(0, None, "#ff4a5c"))
-    # Adjacent colors share a fill level at the 10% and 25% boundaries.
+    # Adjacent colors share a fill level at the 10%, 20% and 25% boundaries.
     for level in range(25, 101, 5):
         save(f"healthy-{level}", render(level, "#0bb581", "#64dabc"))
-    for level in range(10, 26, 5):
+    for level in (20, 25):
+        save(f"warning-{level}", render(level, "#ffda18", "#ffe34c"))
+    for level in range(10, 21, 5):
         save(f"low-{level}", render(level, "#ff781c", "#ff973f"))
     for level in (5, 10):
         save(f"critical-{level}", render(level, "#f4314a", "#ff4a5c"))
