@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:pub_semver/pub_semver.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -73,6 +74,16 @@ void main() {
         when(() => keys.models('second'))
             .thenAnswer((_) async => ['newest', 'old']);
         when(codex.inspect).thenAnswer((_) async => 'not configured');
+        final releases = FakeReleases();
+        final release = (
+          version: Version(1, 2, 3),
+          notes: 'Release news',
+          digest: 'a' * 64,
+          url: Uri.parse('https://example.org/setup'),
+          name: 'setup',
+        );
+        when(() => releases.check(any(), any()))
+            .thenAnswer((_) async => release);
         final history = ActivityBloc(db, clock);
         final settings = SettingsBloc(db, desktop, const Preferences(), (_) {});
         final services = GetIt.asNewInstance()
@@ -80,7 +91,7 @@ void main() {
           ..registerSingleton<Desktop>(desktop)
           ..registerSingleton<KeyRepository>(keys)
           ..registerSingleton<Integration>(codex)
-          ..registerSingleton<Releases>(FakeReleases())
+          ..registerSingleton<Releases>(releases)
           ..registerSingleton<Clock>(clock)
           ..registerSingleton<Database>(db)
           ..registerSingleton(settings)
@@ -102,6 +113,18 @@ void main() {
 
         await tester.pumpWidget(Companion(services: services));
         await tester.pumpAndSettle();
+        expect(
+          find.text('Companion 1.2.3 is ready to download'),
+          findsOneWidget,
+        );
+        verify(() => releases.check(const Preferences().source, false))
+            .called(1);
+        verify(
+          () => desktop.notify(
+            'Companion 1.2.3 is ready to download',
+            'settings',
+          ),
+        ).called(1);
         await tap(find.text('Sign in'));
         expect(find.text('Enter your username'), findsOneWidget);
         for (final (i, value) in [
@@ -138,6 +161,9 @@ void main() {
         await tap(find.byTooltip('Sign out'));
         await tap(find.widgetWithText(FilledButton, 'Sign out'));
         expect(find.text('Sign in'), findsOneWidget);
+        expect(find.text('Download'), findsOneWidget);
+        verifyNever(() => releases.download(release, any()));
+        verifyNever(() => releases.check(any(), any()));
         await tester.pumpWidget(const SizedBox());
         await tester.pumpAndSettle();
         history.close();

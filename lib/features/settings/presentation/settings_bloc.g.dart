@@ -20,6 +20,7 @@ _Preferences _$PreferencesFromJson(Map<String, dynamic> json) => _Preferences(
   startup: json['startup'] as bool? ?? false,
   minimized: json['minimized'] as bool? ?? false,
   theme: json['theme'] as String? ?? 'system',
+  autoUpdates: json['autoUpdates'] as bool? ?? true,
   prerelease: json['prerelease'] as bool? ?? false,
   source:
       json['source'] as String? ??
@@ -37,6 +38,7 @@ Map<String, dynamic> _$PreferencesToJson(_Preferences instance) =>
       'startup': instance.startup,
       'minimized': instance.minimized,
       'theme': instance.theme,
+      'autoUpdates': instance.autoUpdates,
       'prerelease': instance.prerelease,
       'source': instance.source,
     };

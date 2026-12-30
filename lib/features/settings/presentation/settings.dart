@@ -283,14 +283,26 @@ class _UpdateControlsState extends State<UpdateControls> {
     final bloc = context.watch<UpdateBloc>(), state = bloc.state;
     final busy =
         state.step == UpdateStep.checking ||
-        state.step == UpdateStep.downloading;
+        state.step == UpdateStep.downloading ||
+        state.step == UpdateStep.verified ||
+        state.step == UpdateStep.launched;
     return Form(
       key: form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
+          SwitchListTile(
+            title: const Text('Automatically check for updates'),
+            subtitle: const Text(
+              'At startup and every 12 hours. Downloads require your approval.',
+            ),
+            value: p.autoUpdates,
+            onChanged: (value) =>
+                settings.add((s) => s.copyWith(autoUpdates: value)),
+          ),
           TextFormField(
+            enabled: !busy,
             initialValue: source,
             onChanged: (v) => source = v.trim(),
             validator: (_) {
@@ -308,9 +320,12 @@ class _UpdateControlsState extends State<UpdateControls> {
           SwitchListTile(
             title: const Text('Include prereleases'),
             value: p.prerelease,
-            onChanged: (v) => settings.add((s) => s.copyWith(prerelease: v)),
+            onChanged: busy
+                ? null
+                : (v) => settings.add((s) => s.copyWith(prerelease: v)),
           ),
-          if (busy) LinearProgressIndicator(value: state.progress),
+          if (state.step == UpdateStep.checking)
+            const LinearProgressIndicator(),
           if (state.error != null) Notice(state.error.toString()),
           if (state.step == UpdateStep.current)
             const Text('You are up to date.'),
@@ -342,31 +357,14 @@ class _UpdateControlsState extends State<UpdateControls> {
                           return;
                         }
                         final target = source;
-                        settings.add((s) => s.copyWith(source: target));
-                        bloc.add(Check(target, p.prerelease));
+                        if (target != p.source) {
+                          settings.add((s) => s.copyWith(source: target));
+                        } else {
+                          bloc.add(const Check());
+                        }
                       },
                 child: const Text('Check for updates'),
               ),
-              if (state.step == UpdateStep.available)
-                FilledButton(
-                  onPressed: () => bloc.add(const Download()),
-                  child: const Text('Download and verify'),
-                ),
-              if (state.step == UpdateStep.verified)
-                FilledButton(
-                  onPressed: () async {
-                    if (await confirm(
-                          context,
-                          'Launch verified installer?',
-                          state.release!.url.toString(),
-                          action: 'Install',
-                        ) &&
-                        mounted) {
-                      bloc.add(const Install());
-                    }
-                  },
-                  child: const Text('Install update'),
-                ),
             ],
           ),
         ],

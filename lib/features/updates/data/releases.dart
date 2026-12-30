@@ -41,44 +41,48 @@ Release? newest(
   bool prerelease,
   String name,
 ) {
-  Release? result;
+  Json? latest;
+  Version? selected;
   final installed = Version.parse(current);
   for (final item in releases) {
-    if (item['draft'] == true) {
+    if (item['draft'] == true || item['tag_name'] is! String) {
       continue;
     }
     Version version;
     try {
       version = Version.parse(
-        identifier(item['tag_name']).replaceFirst(RegExp('^v'), ''),
+        (item['tag_name'] as String).replaceFirst(RegExp('^v'), ''),
       );
     } on FormatException {
       continue;
     }
     if (!prerelease && (version.isPreRelease || item['prerelease'] == true) ||
-        version <= (result?.version ?? installed)) {
+        version <= (selected ?? installed)) {
       continue;
     }
-    final asset = records(item['assets'])
-        .where((a) => a['name'] == name)
-        .firstOrNull;
-    if (asset == null) {
-      throw invalidUpdate;
-    }
-    final digest = asset['digest'];
-    if (digest is! String ||
-        !RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(digest)) {
-      throw invalidUpdate;
-    }
-    result = (
-      version: version,
-      name: name,
-      notes: item['body'] ?? '',
-      digest: digest.substring(7),
-      url: secureUri(asset['browser_download_url']),
-    );
+    selected = version;
+    latest = item;
   }
-  return result;
+  if (latest == null || selected == null) {
+    return null;
+  }
+  final asset = records(latest['assets'])
+      .where((a) => a['name'] == name)
+      .firstOrNull;
+  if (asset == null) {
+    throw invalidUpdate;
+  }
+  final digest = asset['digest'];
+  if (digest is! String || !RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(digest)) {
+    throw invalidUpdate;
+  }
+  return (
+    version: selected,
+    name: name,
+    notes: latest['body'] ?? '',
+    digest: digest.substring(7),
+    url: secureUri(asset['browser_download_url']),
+  );
 }
 
 abstract interface class Releases {
@@ -88,7 +92,11 @@ abstract interface class Releases {
 }
 
 class Distribution implements Releases {
-  Distribution(this.version);
+  Distribution(this.version, {HttpClientAdapter? transport}) {
+    if (transport != null) {
+      _client.httpClientAdapter = transport;
+    }
+  }
   final String version;
   final _client = Dio(
     BaseOptions(
@@ -100,13 +108,25 @@ class Distribution implements Releases {
   );
   @override
   Future<Release?> check(String source, bool prerelease) async {
-    final response = await _client.getUri(secureUri(source));
-    return newest(
-      records(response.data),
-      version,
-      prerelease,
-      artifactName(Abi.current()),
-    );
+    try {
+      final response = await _client.getUri(secureUri(source));
+      final data = response.data;
+      // GitHub returns an array for /releases and a single object for /releases/latest.
+      return newest(
+        data is Json && data['tag_name'] is String ? [data] : records(data),
+        version,
+        prerelease,
+        artifactName(Abi.current()),
+      );
+    } on DioException catch (error) {
+      final response = error.response;
+      if (response?.statusCode == 429 ||
+          response?.statusCode == 403 &&
+              response?.headers.value('x-ratelimit-remaining') == '0') {
+        throw const Failure(Problem.rate);
+      }
+      throw const Failure(Problem.releaseFeed);
+    }
   }
 
   Future<void> verify(File file, String expected) async {

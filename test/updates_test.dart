@@ -18,6 +18,9 @@ void main() {
           ],
         },
     ];
+    feed.insert(0, {'tag_name': 'v1.5.0', 'assets': []});
+    feed.add({'tag_name': 'v3.0.0', 'draft': true});
+    expect(newest(feed, '1.10.0', false, 'test.deb'), isNull);
     expect(
       newest(feed, '1.8.0', false, 'test.deb')?.version.toString(),
       '1.10.0',

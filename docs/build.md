@@ -39,7 +39,7 @@ Regenerate after model or schema changes with `dart run build_runner build`, the
 
 ## Release contract
 
-The default manual check reads https://api.github.com/repos/fmotalleb/clirelay-desktop/releases. An alternate trusted HTTPS endpoint can serve a GitHub-compatible JSON array. It must supply a semantic tag_name (optional leading v), draft and prerelease flags, body for notes and assets with name, browser_download_url and digest. The digest must have the form `sha256:<64 lowercase hex digits>`. Use these names for compatible assets.
+Startup, periodic and manual checks read https://api.github.com/repos/fmotalleb/clirelay-desktop/releases by default. The repository and its release assets must be publicly accessible. GitHub Actions artifacts alone are invisible to this API. Publish the installers as assets of the matching GitHub release. The checker picks the highest eligible semantic version in the returned page, skipping drafts and excluding prereleases by default. An alternate trusted HTTPS endpoint can serve a GitHub-compatible JSON array or a single release such as GitHub's /releases/latest response. It must supply a semantic tag_name (optional leading v), draft and prerelease flags, body for notes and assets with name, browser_download_url and digest. The digest must have the form `sha256:<64 lowercase hex digits>`. Use these names for compatible assets.
 
 | Platform | AMD64 | ARM64 |
 | --- | --- | --- |

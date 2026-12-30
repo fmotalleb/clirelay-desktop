@@ -12,6 +12,12 @@ A Flutter desktop client for CLIRelay portal users on Linux and Windows. Compani
 
 Closing the window hides it only while monitoring and tray preferences are enabled and the desktop reports a tray. On Linux a StatusNotifier host is required, for example the GNOME AppIndicator extension. Without one, minimize to the taskbar to keep monitoring. Launching again activates the existing window on a normal desktop session. Notifications depend on OS permissions and desktop support for actions.
 
+## Updates
+
+Companion checks [GitHub Releases](https://github.com/fmotalleb/clirelay-desktop/releases) on launch and every 12 hours, even before sign-in or while minimized. A newer compatible release appears in a banner with release notes and a **Download** button. The app sends one desktop notification per version and installer digest when update alerts are enabled.
+
+Choose **Download** to fetch the installer. After SHA-256 verification, choose **Install update** and confirm to launch the system installer. No download or installation starts automatically. Open **Settings → About** to disable automatic checks, check manually, change the trusted feed or opt into prereleases. Notification preferences are independent of checking.
+
 ## Codex
 
 Select a key, load models, then choose **Codex**. CLI mode creates a named profile, Desktop changes root defaults, and Both applies both changes. The provider and profile default to `clirelay`. Choose unused identifiers if those names already exist. Run the CLI with `codex --profile clirelay` for the default named profile. Desktop uses the shared root settings where the installed version supports them.

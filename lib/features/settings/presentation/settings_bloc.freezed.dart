@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Preferences {
 
- bool get monitor; int get minutes; int get threshold; bool get notify; List<Alert> get muted; bool get tray; bool get startup; bool get minimized; String get theme; bool get prerelease; String get source;
+ bool get monitor; int get minutes; int get threshold; bool get notify; List<Alert> get muted; bool get tray; bool get startup; bool get minimized; String get theme; bool get autoUpdates; bool get prerelease; String get source;
 /// Create a copy of Preferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $PreferencesCopyWith<Preferences> get copyWith => _$PreferencesCopyWithImpl<Pref
 @override
 bool operator ==(Object other) {
   final _this = this as Preferences;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Preferences&&(identical(other.monitor, _this.monitor) || other.monitor == _this.monitor)&&(identical(other.minutes, _this.minutes) || other.minutes == _this.minutes)&&(identical(other.threshold, _this.threshold) || other.threshold == _this.threshold)&&(identical(other.notify, _this.notify) || other.notify == _this.notify)&&const DeepCollectionEquality().equals(other.muted, _this.muted)&&(identical(other.tray, _this.tray) || other.tray == _this.tray)&&(identical(other.startup, _this.startup) || other.startup == _this.startup)&&(identical(other.minimized, _this.minimized) || other.minimized == _this.minimized)&&(identical(other.theme, _this.theme) || other.theme == _this.theme)&&(identical(other.prerelease, _this.prerelease) || other.prerelease == _this.prerelease)&&(identical(other.source, _this.source) || other.source == _this.source));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Preferences&&(identical(other.monitor, _this.monitor) || other.monitor == _this.monitor)&&(identical(other.minutes, _this.minutes) || other.minutes == _this.minutes)&&(identical(other.threshold, _this.threshold) || other.threshold == _this.threshold)&&(identical(other.notify, _this.notify) || other.notify == _this.notify)&&const DeepCollectionEquality().equals(other.muted, _this.muted)&&(identical(other.tray, _this.tray) || other.tray == _this.tray)&&(identical(other.startup, _this.startup) || other.startup == _this.startup)&&(identical(other.minimized, _this.minimized) || other.minimized == _this.minimized)&&(identical(other.theme, _this.theme) || other.theme == _this.theme)&&(identical(other.autoUpdates, _this.autoUpdates) || other.autoUpdates == _this.autoUpdates)&&(identical(other.prerelease, _this.prerelease) || other.prerelease == _this.prerelease)&&(identical(other.source, _this.source) || other.source == _this.source));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Preferences;
-  return Object.hash(runtimeType,_this.monitor,_this.minutes,_this.threshold,_this.notify,const DeepCollectionEquality().hash(_this.muted),_this.tray,_this.startup,_this.minimized,_this.theme,_this.prerelease,_this.source);
+  return Object.hash(runtimeType,_this.monitor,_this.minutes,_this.threshold,_this.notify,const DeepCollectionEquality().hash(_this.muted),_this.tray,_this.startup,_this.minimized,_this.theme,_this.autoUpdates,_this.prerelease,_this.source);
 }
 
 @override
 String toString() {
   final _this = this as Preferences;
-  return 'Preferences(monitor: ${_this.monitor}, minutes: ${_this.minutes}, threshold: ${_this.threshold}, notify: ${_this.notify}, muted: ${_this.muted}, tray: ${_this.tray}, startup: ${_this.startup}, minimized: ${_this.minimized}, theme: ${_this.theme}, prerelease: ${_this.prerelease}, source: ${_this.source})';
+  return 'Preferences(monitor: ${_this.monitor}, minutes: ${_this.minutes}, threshold: ${_this.threshold}, notify: ${_this.notify}, muted: ${_this.muted}, tray: ${_this.tray}, startup: ${_this.startup}, minimized: ${_this.minimized}, theme: ${_this.theme}, autoUpdates: ${_this.autoUpdates}, prerelease: ${_this.prerelease}, source: ${_this.source})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $PreferencesCopyWith<$Res>  {
   factory $PreferencesCopyWith(Preferences value, $Res Function(Preferences) _then) = _$PreferencesCopyWithImpl;
 @useResult
 $Res call({
- bool monitor, int minutes, int threshold, bool notify, List<Alert> muted, bool tray, bool startup, bool minimized, String theme, bool prerelease, String source
+ bool monitor, int minutes, int threshold, bool notify, List<Alert> muted, bool tray, bool startup, bool minimized, String theme, bool autoUpdates, bool prerelease, String source
 });
 
 
@@ -71,7 +71,7 @@ class _$PreferencesCopyWithImpl<$Res>
 
 /// Create a copy of Preferences
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? monitor = null,Object? minutes = null,Object? threshold = null,Object? notify = null,Object? muted = null,Object? tray = null,Object? startup = null,Object? minimized = null,Object? theme = null,Object? prerelease = null,Object? source = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? monitor = null,Object? minutes = null,Object? threshold = null,Object? notify = null,Object? muted = null,Object? tray = null,Object? startup = null,Object? minimized = null,Object? theme = null,Object? autoUpdates = null,Object? prerelease = null,Object? source = null,}) {
   return _then(Preferences(
 monitor: null == monitor ? _self.monitor : monitor // ignore: cast_nullable_to_non_nullable
 as bool,minutes: null == minutes ? _self.minutes : minutes // ignore: cast_nullable_to_non_nullable
@@ -82,7 +82,8 @@ as List<Alert>,tray: null == tray ? _self.tray : tray // ignore: cast_nullable_t
 as bool,startup: null == startup ? _self.startup : startup // ignore: cast_nullable_to_non_nullable
 as bool,minimized: null == minimized ? _self.minimized : minimized // ignore: cast_nullable_to_non_nullable
 as bool,theme: null == theme ? _self.theme : theme // ignore: cast_nullable_to_non_nullable
-as String,prerelease: null == prerelease ? _self.prerelease : prerelease // ignore: cast_nullable_to_non_nullable
+as String,autoUpdates: null == autoUpdates ? _self.autoUpdates : autoUpdates // ignore: cast_nullable_to_non_nullable
+as bool,prerelease: null == prerelease ? _self.prerelease : prerelease // ignore: cast_nullable_to_non_nullable
 as bool,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as String,
   ));
@@ -169,10 +170,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool monitor,  int minutes,  int threshold,  bool notify,  List<Alert> muted,  bool tray,  bool startup,  bool minimized,  String theme,  bool prerelease,  String source)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool monitor,  int minutes,  int threshold,  bool notify,  List<Alert> muted,  bool tray,  bool startup,  bool minimized,  String theme,  bool autoUpdates,  bool prerelease,  String source)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Preferences() when $default != null:
-return $default(_that.monitor,_that.minutes,_that.threshold,_that.notify,_that.muted,_that.tray,_that.startup,_that.minimized,_that.theme,_that.prerelease,_that.source);case _:
+return $default(_that.monitor,_that.minutes,_that.threshold,_that.notify,_that.muted,_that.tray,_that.startup,_that.minimized,_that.theme,_that.autoUpdates,_that.prerelease,_that.source);case _:
   return orElse();
 
 }
@@ -190,10 +191,10 @@ return $default(_that.monitor,_that.minutes,_that.threshold,_that.notify,_that.m
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool monitor,  int minutes,  int threshold,  bool notify,  List<Alert> muted,  bool tray,  bool startup,  bool minimized,  String theme,  bool prerelease,  String source)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool monitor,  int minutes,  int threshold,  bool notify,  List<Alert> muted,  bool tray,  bool startup,  bool minimized,  String theme,  bool autoUpdates,  bool prerelease,  String source)  $default,) {final _that = this;
 switch (_that) {
 case _Preferences():
-return $default(_that.monitor,_that.minutes,_that.threshold,_that.notify,_that.muted,_that.tray,_that.startup,_that.minimized,_that.theme,_that.prerelease,_that.source);case _:
+return $default(_that.monitor,_that.minutes,_that.threshold,_that.notify,_that.muted,_that.tray,_that.startup,_that.minimized,_that.theme,_that.autoUpdates,_that.prerelease,_that.source);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -210,10 +211,10 @@ return $default(_that.monitor,_that.minutes,_that.threshold,_that.notify,_that.m
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool monitor,  int minutes,  int threshold,  bool notify,  List<Alert> muted,  bool tray,  bool startup,  bool minimized,  String theme,  bool prerelease,  String source)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool monitor,  int minutes,  int threshold,  bool notify,  List<Alert> muted,  bool tray,  bool startup,  bool minimized,  String theme,  bool autoUpdates,  bool prerelease,  String source)?  $default,) {final _that = this;
 switch (_that) {
 case _Preferences() when $default != null:
-return $default(_that.monitor,_that.minutes,_that.threshold,_that.notify,_that.muted,_that.tray,_that.startup,_that.minimized,_that.theme,_that.prerelease,_that.source);case _:
+return $default(_that.monitor,_that.minutes,_that.threshold,_that.notify,_that.muted,_that.tray,_that.startup,_that.minimized,_that.theme,_that.autoUpdates,_that.prerelease,_that.source);case _:
   return null;
 
 }
@@ -225,7 +226,7 @@ return $default(_that.monitor,_that.minutes,_that.threshold,_that.notify,_that.m
 @JsonSerializable()
 
 class _Preferences implements Preferences {
-  const _Preferences({this.monitor = true, this.minutes = 5, this.threshold = 15, this.notify = true,  List<Alert> muted = const [], this.tray = true, this.startup = false, this.minimized = false, this.theme = 'system', this.prerelease = false, this.source = 'https://api.github.com/repos/fmotalleb/clirelay-desktop/releases'}): _muted = muted;
+  const _Preferences({this.monitor = true, this.minutes = 5, this.threshold = 15, this.notify = true,  List<Alert> muted = const [], this.tray = true, this.startup = false, this.minimized = false, this.theme = 'system', this.autoUpdates = true, this.prerelease = false, this.source = 'https://api.github.com/repos/fmotalleb/clirelay-desktop/releases'}): _muted = muted;
   factory _Preferences.fromJson(Map<String, dynamic> json) => _$PreferencesFromJson(json);
 
 @override@JsonKey() final  bool monitor;
@@ -243,6 +244,7 @@ class _Preferences implements Preferences {
 @override@JsonKey() final  bool startup;
 @override@JsonKey() final  bool minimized;
 @override@JsonKey() final  String theme;
+@override@JsonKey() final  bool autoUpdates;
 @override@JsonKey() final  bool prerelease;
 @override@JsonKey() final  String source;
 
@@ -259,18 +261,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Preferences&&(identical(other.monitor, monitor) || other.monitor == monitor)&&(identical(other.minutes, minutes) || other.minutes == minutes)&&(identical(other.threshold, threshold) || other.threshold == threshold)&&(identical(other.notify, notify) || other.notify == notify)&&const DeepCollectionEquality().equals(other.muted, _muted)&&(identical(other.tray, tray) || other.tray == tray)&&(identical(other.startup, startup) || other.startup == startup)&&(identical(other.minimized, minimized) || other.minimized == minimized)&&(identical(other.theme, theme) || other.theme == theme)&&(identical(other.prerelease, prerelease) || other.prerelease == prerelease)&&(identical(other.source, source) || other.source == source));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Preferences&&(identical(other.monitor, monitor) || other.monitor == monitor)&&(identical(other.minutes, minutes) || other.minutes == minutes)&&(identical(other.threshold, threshold) || other.threshold == threshold)&&(identical(other.notify, notify) || other.notify == notify)&&const DeepCollectionEquality().equals(other.muted, _muted)&&(identical(other.tray, tray) || other.tray == tray)&&(identical(other.startup, startup) || other.startup == startup)&&(identical(other.minimized, minimized) || other.minimized == minimized)&&(identical(other.theme, theme) || other.theme == theme)&&(identical(other.autoUpdates, autoUpdates) || other.autoUpdates == autoUpdates)&&(identical(other.prerelease, prerelease) || other.prerelease == prerelease)&&(identical(other.source, source) || other.source == source));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,monitor,minutes,threshold,notify,const DeepCollectionEquality().hash(_muted),tray,startup,minimized,theme,prerelease,source);
+    return Object.hash(runtimeType,monitor,minutes,threshold,notify,const DeepCollectionEquality().hash(_muted),tray,startup,minimized,theme,autoUpdates,prerelease,source);
 }
 
 @override
 String toString() {
-    return 'Preferences(monitor: $monitor, minutes: $minutes, threshold: $threshold, notify: $notify, muted: $muted, tray: $tray, startup: $startup, minimized: $minimized, theme: $theme, prerelease: $prerelease, source: $source)';
+    return 'Preferences(monitor: $monitor, minutes: $minutes, threshold: $threshold, notify: $notify, muted: $muted, tray: $tray, startup: $startup, minimized: $minimized, theme: $theme, autoUpdates: $autoUpdates, prerelease: $prerelease, source: $source)';
 }
 
 
@@ -281,7 +283,7 @@ abstract mixin class _$PreferencesCopyWith<$Res> implements $PreferencesCopyWith
   factory _$PreferencesCopyWith(_Preferences value, $Res Function(_Preferences) _then) = __$PreferencesCopyWithImpl;
 @override @useResult
 $Res call({
- bool monitor, int minutes, int threshold, bool notify, List<Alert> muted, bool tray, bool startup, bool minimized, String theme, bool prerelease, String source
+ bool monitor, int minutes, int threshold, bool notify, List<Alert> muted, bool tray, bool startup, bool minimized, String theme, bool autoUpdates, bool prerelease, String source
 });
 
 
@@ -298,7 +300,7 @@ class __$PreferencesCopyWithImpl<$Res>
 
 /// Create a copy of Preferences
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? monitor = null,Object? minutes = null,Object? threshold = null,Object? notify = null,Object? muted = null,Object? tray = null,Object? startup = null,Object? minimized = null,Object? theme = null,Object? prerelease = null,Object? source = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? monitor = null,Object? minutes = null,Object? threshold = null,Object? notify = null,Object? muted = null,Object? tray = null,Object? startup = null,Object? minimized = null,Object? theme = null,Object? autoUpdates = null,Object? prerelease = null,Object? source = null,}) {
   return _then(_Preferences(
 monitor: null == monitor ? _self.monitor : monitor // ignore: cast_nullable_to_non_nullable
 as bool,minutes: null == minutes ? _self.minutes : minutes // ignore: cast_nullable_to_non_nullable
@@ -309,7 +311,8 @@ as List<Alert>,tray: null == tray ? _self.tray : tray // ignore: cast_nullable_t
 as bool,startup: null == startup ? _self.startup : startup // ignore: cast_nullable_to_non_nullable
 as bool,minimized: null == minimized ? _self.minimized : minimized // ignore: cast_nullable_to_non_nullable
 as bool,theme: null == theme ? _self.theme : theme // ignore: cast_nullable_to_non_nullable
-as String,prerelease: null == prerelease ? _self.prerelease : prerelease // ignore: cast_nullable_to_non_nullable
+as String,autoUpdates: null == autoUpdates ? _self.autoUpdates : autoUpdates // ignore: cast_nullable_to_non_nullable
+as bool,prerelease: null == prerelease ? _self.prerelease : prerelease // ignore: cast_nullable_to_non_nullable
 as bool,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as String,
   ));

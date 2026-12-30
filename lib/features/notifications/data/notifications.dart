@@ -1,3 +1,4 @@
+import '../../updates/data/releases.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/platform/desktop.dart';
 import '../../../core/storage/database.dart';
@@ -11,6 +12,24 @@ class Notifications {
   final Database db;
   final Desktop desktop;
   final ActivityBloc history;
+  Future<void> updateAvailable(Preferences prefs, Release release) async {
+    if (!prefs.notify || prefs.muted.contains(Alert.update)) {
+      return;
+    }
+    final id = '${release.version}:${release.digest}';
+    try {
+      if ((await db.read('app', 'update-notice'))?['id'] == id) {
+        return;
+      }
+      final message = 'Companion ${release.version} is ready to download';
+      await desktop.notify(message, 'settings');
+      history.log('Updates', message);
+      await db.put('app', 'update-notice', {'id': id});
+    } catch (_) {
+      history.log('Notifications', Problem.notification.message, warning: true);
+    }
+  }
+
   Future<void> send(
     Preferences prefs,
     Alert? type,

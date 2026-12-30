@@ -18,6 +18,9 @@ enum Problem {
   conflict(
     'Configuration changed or conflicts with Codex settings. Review it and preview again.',
   ),
+  releaseFeed(
+    'Cannot check for updates. Check your connection and public release URL.',
+  ),
   update('Update verification failed. Check the release source and retry.'),
   cancelled('Operation cancelled.');
 

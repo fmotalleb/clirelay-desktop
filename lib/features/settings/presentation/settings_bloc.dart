@@ -21,6 +21,7 @@ abstract class Preferences with _$Preferences {
     @Default(false) bool startup,
     @Default(false) bool minimized,
     @Default('system') String theme,
+    @Default(true) bool autoUpdates,
     @Default(false) bool prerelease,
     @Default('https://api.github.com/repos/fmotalleb/clirelay-desktop/releases')
     String source,
