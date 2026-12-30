@@ -1,3 +1,7 @@
+import '../features/codex/presentation/codex_bloc.dart';
+import '../features/codex/presentation/page.dart';
+import '../features/codex/data/integration.dart';
+
 import 'dart:async';
 
 import '../core/platform/desktop.dart';
@@ -212,6 +216,10 @@ class _WorkspaceState extends State<Workspace> {
           ),
         ),
         BlocProvider.value(value: quota),
+        BlocProvider(
+          create: (_) =>
+              CodexBloc(widget.services<Integration>())..add(const Inspect()),
+        ),
       ],
       child: MultiBlocListener(
         listeners: [
@@ -220,6 +228,16 @@ class _WorkspaceState extends State<Workspace> {
             listener: (context, prefs) {
               quota.add((enabled: prefs.monitor, minutes: prefs.minutes));
               desktop.update(quota.state, prefs);
+            },
+          ),
+          BlocListener<CodexBloc, CodexState>(
+            listener: (_, state) {
+              if (state.result != null) {
+                history.log('Codex', state.result!);
+              }
+              if (state.error != null) {
+                history.log('Codex', state.error.toString(), warning: true);
+              }
             },
           ),
           BlocListener<KeysBloc, Selection>(
@@ -428,7 +446,12 @@ class _WorkspaceState extends State<Workspace> {
                                     threshold: prefs.threshold,
                                   ),
                                   Destination.activity => const ActivityPage(),
-                                  _ => Panel([Text(widget.account.base)]),
+                                  Destination.codex => CodexPage(
+                                    widget.account.base,
+                                  ),
+                                  Destination.settings => Panel([
+                                    Text(widget.account.base),
+                                  ]),
                                 },
                             ],
                           ),

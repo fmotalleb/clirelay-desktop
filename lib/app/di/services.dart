@@ -1,3 +1,5 @@
+import '../../features/codex/data/integration.dart';
+import '../../features/codex/data/environment.dart';
 import '../../core/platform/desktop.dart';
 import '../../features/activity/presentation/activity.dart';
 import '../../features/notifications/data/notifications.dart';
@@ -22,6 +24,7 @@ Future<GetIt> services() async {
   final prefs = Preferences.fromJson(await db.read('app', 'preferences') ?? {});
   final history = ActivityBloc(db, clock)..log('Account', 'Application opened');
   await desktop.init(prefs);
+  final keys = LiveKeys(portal, clock);
   return GetIt.asNewInstance()
     ..registerSingleton<Clock>(clock)
     ..registerSingleton(db)
@@ -37,5 +40,14 @@ Future<GetIt> services() async {
       ),
     )
     ..registerSingleton(portal)
-    ..registerSingleton<KeyRepository>(LiveKeys(portal, clock));
+    ..registerSingleton<Integration>(
+      CodexFiles(
+        codexDirectory(),
+        db,
+        keys,
+        SystemEnvironment(),
+        const Keyring(),
+      ),
+    )
+    ..registerSingleton<KeyRepository>(keys);
 }

@@ -1,3 +1,5 @@
+import '../../codex/presentation/page.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:clirelay_companion/core/widgets/components.dart';
@@ -22,7 +24,12 @@ class _SetupState extends State<Setup> {
   Widget build(BuildContext context) {
     final q = context.watch<QuotaBloc>().state;
     final key = context.watch<KeysBloc>().state.id;
-    const labels = ['Verify account', 'Select an API key', 'Setup summary'];
+    const labels = [
+      'Verify account',
+      'Select an API key',
+      'Optional Codex integration',
+      'Setup summary',
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
@@ -46,6 +53,7 @@ class _SetupState extends State<Setup> {
               ),
           ]),
         if (step == 1) KeysPage(widget.now),
+        if (step == 2) CodexPage(widget.account.base),
         if (step == labels.length - 1)
           Panel([
             Text('Account   ${widget.account.username}'),
