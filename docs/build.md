@@ -4,7 +4,7 @@ Use stable Flutter 3.50.4 with Dart 3.14.4 and a native desktop compiler. Run `f
 
 ## Linux
 
-On Ubuntu 22.04 or a comparable Debian system, install build dependencies and run from the repository root.
+On Ubuntu 26.04 or a comparable Debian system, install build dependencies and run from the repository root.
 
 ```sh
 sudo apt-get install python3 binutils clang cmake ninja-build pkg-config libgtk-3-dev libxi-dev libx11-dev libsecret-1-dev libnotify-dev libayatana-appindicator3-dev
@@ -39,7 +39,7 @@ The [Desktop workflow](../.github/workflows/desktop.yml) analyzes, tests and pac
 
 * Prefer a stable version such as `v1.2.3` or `1.2.3`. Use `v1.2.3-rc.1` for prereleases. The workflow sets the app version in its temporary checkout. Choose a version higher than the installed app version to trigger updates.
 * Windows Installer uses the numeric major, minor and patch fields, limited to 255, 255 and 65535. It permits upgrades within a single numeric version for prereleases. Debian uses `~` before prerelease suffixes. Other tag names use the pubspec version and publish as prereleases. The updater skips non-version tags.
-* CI checks MSI installation and removal on Windows. It builds the Debian package on Ubuntu 22.04 and checks installation, library resolution and removal in Debian 12 and Ubuntu 24.04 containers.
+* CI checks MSI installation and removal on Windows. It builds the Debian package on Ubuntu 26.04 and checks installation, library resolution and removal in Debian 13 and Ubuntu 26.04 containers.
 * After the checks pass, the publishing job uses the built-in GitHub token with repository contents write access. It creates a release for the existing tag with generated notes, three installers and `SHA256SUMS`. No personal token or signing secrets are required. The workflow leaves an already published release intact.
 
 Regenerate after model or schema changes with `dart run build_runner build`, then `dart format lib test`. Run tests and builds sequentially within a checkout because they share Flutter's native asset staging area.
