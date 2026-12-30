@@ -45,7 +45,7 @@ abstract interface class Environment {
 class SystemEnvironment implements Environment {
   static const name = 'CLIRELAY_API_KEY';
   final _line = RegExp(
-    r'^[ \t]*(?:export\s+)?CLIRELAY_API_KEY\s*=([^\r\n]*)',
+    r'^[ \t]*(?:export[ \t]+)?CLIRELAY_API_KEY[ \t]*=([^\r\n]*)',
     multiLine: true,
   );
   File _file(Exposure scope) => File(

@@ -93,7 +93,10 @@ class Patch {
   String apply(String text) {
     var out = text;
     for (final entry in lines.entries) {
-      out = out.replaceFirst(entry.value, reserved(entry.key));
+      out = out.replaceFirst(
+        RegExp('^${RegExp.escape(entry.value)}\$', multiLine: true),
+        reserved(entry.key),
+      );
     }
     out = root + out + tables;
     parseConfig(out);

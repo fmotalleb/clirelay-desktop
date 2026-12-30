@@ -20,6 +20,27 @@ class Portal implements Auth {
   Relay? _client;
   Session? _session;
   Future<Session>? _rotation;
+  Timer? _advance;
+  void _schedule(Relay client, Session s) {
+    _advance?.cancel();
+    final delay =
+        s.expiresAt.difference(clock.now()) - const Duration(seconds: 30);
+    if (delay <= Duration.zero) {
+      return;
+    }
+    _advance = Timer(delay, () async {
+      try {
+        await _refresh(client, s);
+      } on Failure catch (e) {
+        if (_client == client &&
+            (e.signedOut || e.problem == Problem.credentials)) {
+          _failures.add(e);
+        }
+        // Transient failures are retried on the next portal request.
+      }
+    });
+  }
+
   Future<void> _writes = Future.value();
   Account? current;
   static const _slot = 'clirelay.session';
@@ -51,6 +72,7 @@ class Portal implements Auth {
     }
     _check(client);
     _session = s;
+    _schedule(client, s);
     return current = (
       base: base,
       id: s.user['id'] as String,
@@ -88,7 +110,11 @@ class Portal implements Auth {
     bool remember,
   ) async {
     base = normalize(base);
+    _advance?.cancel();
     _client?.close();
+    _session = null;
+    current = null;
+    _rotation = null;
     final client = _client = Relay(clock);
     final s = Session.fromJson(
       await client.request(
@@ -102,6 +128,7 @@ class Portal implements Auth {
   @override
   Future<void> logout() async {
     final old = current;
+    _advance?.cancel();
     _client?.close();
     _client = null;
     current = null;

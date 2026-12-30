@@ -55,7 +55,8 @@ class Companion extends StatelessWidget {
         if (state.account != null) {
           history.log('Account', 'Session established');
         }
-        if (state.phase == AuthPhase.reauthenticate ||
+        if (state.phase == AuthPhase.failed ||
+            state.phase == AuthPhase.reauthenticate ||
             state.phase == AuthPhase.unauthenticated) {
           services<Desktop>().update(null, prefs);
           if (state.phase == AuthPhase.reauthenticate) {
@@ -65,7 +66,7 @@ class Companion extends StatelessWidget {
               Alert.session,
               'Sign in to resume monitoring',
             );
-          } else {
+          } else if (state.phase == AuthPhase.unauthenticated) {
             history.log('Account', 'Signed out');
           }
         }
@@ -192,8 +193,13 @@ class _WorkspaceState extends State<Workspace> {
     final s = await db.read(scope, 'selection');
     setup = await db.read(scope, 'setup') == null;
     if (mounted) {
-      quota.add(settings.state.monitor ? Poll.start : Poll.cache);
       setState(() => selection = Selection(id: s?['id'], model: s?['model']));
+      // Mount the listeners before cached or very fast network results arrive.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          quota.add(settings.state.monitor || setup ? Poll.start : Poll.cache);
+        }
+      });
     }
   }
 
@@ -295,7 +301,9 @@ class _WorkspaceState extends State<Workspace> {
 
   Widget _shell(BuildContext context, Destination d) {
     return StreamBuilder<DateTime>(
-      stream: ticks.stream,
+      stream: d == Destination.overview || d == Destination.keys
+          ? ticks.stream
+          : null,
       builder: (context, tick) {
         final now = tick.data ?? clock.now();
         final prefs = context.watch<SettingsBloc>().state;
@@ -321,76 +329,96 @@ class _WorkspaceState extends State<Workspace> {
                       horizontal: 10,
                       vertical: 18,
                     ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (!narrow) ...[
-                              Image.asset('assets/app.png', width: 30),
-                              const SizedBox(width: 10),
-                              Text(
-                                'CLIRelay',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                    child: Material(
+                      color: theme.colorScheme.surface,
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (!narrow) ...[
+                                Image.asset('assets/app.png', width: 30),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'CLIRelay',
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
                                 ),
+                              ],
+                              IconButton(
+                                tooltip: 'Toggle sidebar',
+                                onPressed: () =>
+                                    local(() => collapsed = !collapsed),
+                                icon: const Icon(Icons.menu),
                               ),
-                              const Spacer(),
                             ],
-                            IconButton(
-                              tooltip: 'Toggle sidebar',
-                              onPressed: () =>
-                                  local(() => collapsed = !collapsed),
-                              icon: const Icon(Icons.menu),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 28),
-                        for (final item in Destination.values)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Tooltip(
-                              message: item.label,
-                              child: ListTile(
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: narrow ? 14 : 16,
-                                ),
-                                selected: d == item && !setup,
-                                selectedTileColor:
-                                    theme.colorScheme.primaryContainer,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                leading: Icon(item.icon),
-                                title: narrow ? null : Text(item.label),
-                                onTap: () {
-                                  local(() => setup = false);
-                                  context.go(item.path);
-                                },
+                          ),
+                          const SizedBox(height: 28),
+                          for (final item in Destination.values)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Tooltip(
+                                message: item.label,
+                                child: narrow
+                                    ? IconButton(
+                                        isSelected: d == item && !setup,
+                                        icon: Icon(item.icon),
+                                        onPressed: () {
+                                          local(() => setup = false);
+                                          context.go(item.path);
+                                        },
+                                      )
+                                    : ListTile(
+                                        contentPadding: EdgeInsets.symmetric(
+                                          horizontal: narrow ? 14 : 16,
+                                        ),
+                                        selected: d == item && !setup,
+                                        selectedTileColor:
+                                            theme.colorScheme.primaryContainer,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        leading: Icon(item.icon),
+                                        title: narrow ? null : Text(item.label),
+                                        onTap: () {
+                                          local(() => setup = false);
+                                          context.go(item.path);
+                                        },
+                                      ),
                               ),
                             ),
-                          ),
-                        const Spacer(),
-                        const Divider(),
-                        if (!narrow)
-                          ListTile(
-                            contentPadding: const EdgeInsets.all(6),
-                            title: Text(
-                              widget.account.username,
-                              overflow: TextOverflow.ellipsis,
+                          const Spacer(),
+                          const Divider(),
+                          if (!narrow)
+                            ListTile(
+                              contentPadding: const EdgeInsets.all(6),
+                              title: Text(
+                                widget.account.username,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                q.error == null
+                                    ? 'Connected'
+                                    : 'Check connection',
+                              ),
                             ),
-                            subtitle: Text(
-                              q.error == null
-                                  ? 'Connected'
-                                  : 'Check connection',
-                            ),
+                          IconButton(
+                            onPressed: () => signOut(context),
+                            tooltip: 'Sign out',
+                            icon: const Icon(Icons.logout),
                           ),
-                        IconButton(
-                          onPressed: () => signOut(context),
-                          tooltip: 'Sign out',
-                          icon: const Icon(Icons.logout),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   Expanded(

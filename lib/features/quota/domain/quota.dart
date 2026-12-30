@@ -26,7 +26,7 @@ abstract class QuotaBucket with _$QuotaBucket {
   double get usedPercent => 100 - remainingPercent;
   String get percent => remainingPercent > 0 && remainingPercent < 1
       ? '<1%'
-      : '${remainingPercent.floor()}%';
+      : '${remainingPercent.round()}%';
   String get label =>
       '${metric[0].toUpperCase()}${metric.substring(1)} · ${const {'5h': '5 hours', 'day': 'Daily', 'week': 'Weekly', 'month': 'Monthly', 'lifetime': 'Lifetime'}[window] ?? window}';
 }

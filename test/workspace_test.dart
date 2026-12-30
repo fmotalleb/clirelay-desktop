@@ -1,0 +1,149 @@
+import 'package:clock/clock.dart';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:clirelay_companion/app/app.dart';
+import 'package:clirelay_companion/core/errors/failure.dart';
+import 'package:clirelay_companion/core/storage/database.dart';
+import 'package:clirelay_companion/core/platform/desktop.dart';
+import 'package:clirelay_companion/features/authentication/data/portal.dart';
+import 'package:clirelay_companion/features/activity/presentation/activity.dart';
+import 'package:clirelay_companion/features/api_keys/data/key_repository.dart';
+import 'package:clirelay_companion/features/notifications/data/notifications.dart';
+import 'package:clirelay_companion/features/settings/presentation/settings_bloc.dart';
+import 'package:clirelay_companion/features/codex/data/integration.dart';
+import 'package:clirelay_companion/features/updates/data/releases.dart';
+
+class TestDatabase extends Mock implements Database {}
+
+class FakeDesktop extends Mock implements Desktop {}
+
+class FakePortal extends Mock implements Portal {}
+
+class FakeFiles extends Mock implements Integration {}
+
+class FakeReleases extends Mock implements Releases {}
+
+class FakeKeys extends Mock implements KeyRepository {}
+
+void main() {
+  for (final width in [720.0, 1200.0]) {
+    testWidgets(
+      'sign in, onboard, monitor, select key, configure settings, sign out at $width',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 740);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final db = TestDatabase();
+        when(() => db.read(any(), any())).thenAnswer((_) async => null);
+        when(() => db.put(any(), any(), any())).thenAnswer((_) async {});
+
+        const account = (
+          base: 'https://test',
+          id: 'alice',
+          username: 'Alice',
+          persistent: true,
+        );
+        final desktop = FakeDesktop(),
+            portal = FakePortal(),
+            codex = FakeFiles(),
+            keys = FakeKeys();
+        registerFallbackValue(const Preferences());
+        when(() => desktop.commands).thenAnswer((_) => const Stream.empty());
+        when(() => desktop.available).thenReturn(false);
+        when(() => desktop.update(any(), any())).thenAnswer((_) async {});
+        when(() => desktop.notify(any(), any())).thenAnswer((_) async {});
+        when(() => portal.current).thenReturn(account);
+        when(() => portal.failures).thenAnswer((_) => const Stream.empty());
+        when(portal.restore).thenAnswer((_) async => null);
+        when(() => portal.login(any(), any(), any(), any()))
+            .thenAnswer((_) async => account);
+        when(portal.logout).thenAnswer((_) async {});
+        when(portal.me).thenAnswer((_) async => {'id': 'alice'});
+        when(portal.keys).thenAnswer(
+          (_) async => [
+            {'id': 'first', 'is_default': true},
+            {'id': 'second'},
+          ],
+        );
+        when(portal.summary).thenAnswer((_) async => {'found': true});
+        when(() => keys.models('second'))
+            .thenAnswer((_) async => ['newest', 'old']);
+        when(codex.inspect).thenAnswer((_) async => 'not configured');
+        final history = ActivityBloc(db, clock);
+        final settings = SettingsBloc(db, desktop, const Preferences(), (_) {});
+        final services = GetIt.asNewInstance()
+          ..registerSingleton<Portal>(portal)
+          ..registerSingleton<Desktop>(desktop)
+          ..registerSingleton<KeyRepository>(keys)
+          ..registerSingleton<Integration>(codex)
+          ..registerSingleton<Releases>(FakeReleases())
+          ..registerSingleton<Clock>(clock)
+          ..registerSingleton<Database>(db)
+          ..registerSingleton(settings)
+          ..registerSingleton(history)
+          ..registerSingleton(Notifications(db, desktop, history))
+          ..registerSingleton(
+            PackageInfo(
+              appName: 'Test',
+              packageName: 'test',
+              version: '1.0.0',
+              buildNumber: '1',
+            ),
+          );
+        Future<void> tap(Finder finder) async {
+          await tester.ensureVisible(finder.first);
+          await tester.tap(finder.first);
+          await tester.pumpAndSettle();
+        }
+
+        await tester.pumpWidget(Companion(services: services));
+        await tester.pumpAndSettle();
+        await tap(find.text('Sign in'));
+        expect(find.text('Enter your username'), findsOneWidget);
+        for (final (i, value) in [
+          'https://test',
+          'Alice',
+          'password',
+        ].indexed) {
+          await tester.enterText(find.byType(TextFormField).at(i), value);
+        }
+        await tap(find.text('Sign in'));
+        expect(find.text('Set up Companion'), findsOneWidget);
+        await tap(find.text('Skip setup'));
+        expect(find.text('No account limits reported'), findsOneWidget);
+        expect(find.text('Selected API key  ·  first'), findsOneWidget);
+        when(portal.summary).thenAnswer(
+          (_) async => {
+            'found': true,
+            'limits': {'daily-limit': 100, 'daily-used': 97},
+          },
+        );
+        await tap(find.byTooltip('Refresh now'));
+        expect(find.text('3%'), findsWidgets);
+        when(portal.summary).thenThrow(const Failure(Problem.network));
+        await tap(find.byTooltip('Refresh now'));
+        expect(find.textContaining('Stale data'), findsOneWidget);
+        await tap(find.byTooltip('API Keys'));
+        await tap(find.text('Select'));
+        await tap(find.text('Load models'));
+        expect(find.textContaining('Newest available'), findsOneWidget);
+        await tap(find.byTooltip('Settings'));
+        await tester.enterText(find.byType(TextFormField).first, '0');
+        await tester.pumpAndSettle();
+        expect(find.text('Enter 1 to 1440 minutes'), findsOneWidget);
+        await tap(find.byTooltip('Sign out'));
+        await tap(find.widgetWithText(FilledButton, 'Sign out'));
+        expect(find.text('Sign in'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        history.close();
+        settings.close();
+        await tester.pumpAndSettle();
+      },
+    );
+  }
+}

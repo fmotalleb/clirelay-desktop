@@ -68,10 +68,12 @@ class _LoginPageState extends State<LoginPage> {
                   children: [
                     Image.asset('assets/app.png', width: 38),
                     const SizedBox(width: 12),
-                    Text(
-                      'CLIRelay Companion',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Text(
+                        'CLIRelay Companion',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
@@ -132,6 +134,12 @@ class _LoginPageState extends State<LoginPage> {
                   subtitle: remember ? null : const Text('Session-only mode'),
                 ),
                 if (state.error case final error?) Notice(error.toString()),
+                if (state.error?.problem == Problem.storage)
+                  TextButton(
+                    onPressed: () =>
+                        context.read<AuthBloc>().add(const Logout()),
+                    child: const Text('Retry removing saved session'),
+                  ),
                 if (state.error?.problem == Problem.password)
                   TextButton(
                     onPressed: () {

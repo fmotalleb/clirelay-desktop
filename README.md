@@ -1,3 +1,31 @@
 # CLIRelay Companion
 
-Flutter desktop client for Linux and Windows.
+A Flutter desktop client for CLIRelay portal users on Linux and Windows. Companion connects directly to the deployment you enter. It runs polling, storage and notifications in its own process. You can use monitoring without installing Codex.
+
+## Getting started
+
+1. Install a [desktop package](docs/build.md) or run `flutter run -d linux` or `flutter run -d windows` from a prepared checkout.
+2. Enter your HTTPS portal address, username and password. Clear **Save session in system keyring** for a session-only login. HTTP requires confirmation because the network can see credentials and usage.
+3. Check your account and choose an active API key. **Load models** requests its secret and passes it to the deployment's model gateway. The list suggests the newest model. Copying or revealing a secret requires separate confirmation. Clipboard managers may retain copies.
+4. Set the monitoring interval, alert threshold, login and tray preferences. Defaults are five minutes and 15%. The Overview shows the lowest remaining account allowance, including account model rules. Key limits appear separately. Missing reset times mean the server supplied no countdown.
+5. Use **Activity** to review recovery, configuration, update and notification events. Use **Quit Companion** in Settings or **Quit** in the tray to stop monitoring.
+
+Closing the window hides it only while monitoring and tray preferences are enabled and the desktop reports a tray. On Linux a StatusNotifier host is required, for example the GNOME AppIndicator extension. Without one, minimize to the taskbar to keep monitoring. Launching again activates the existing window on a normal desktop session. Notifications depend on OS permissions and desktop support for actions.
+
+## Codex
+
+Select a key, load models, then choose **Codex**. CLI mode creates a named profile, Desktop changes root defaults, and Both applies both changes. The provider and profile default to `clirelay`. Choose unused identifiers if those names already exist. Run the CLI with `codex --profile clirelay` for the default named profile. Desktop uses the shared root settings where the installed version supports them.
+
+Review the provider, model, environment scope and replacement warning before confirming. Switching a selection in Companion does not rewrite Codex. Use **Restore previous settings** before changing environment scope or signing out if the integration should be removed. A saved integration remains independent of the portal session.
+
+* **User environment** writes `CLIRELAY_API_KEY` in a mode-0600 Linux `$XDG_CONFIG_HOME/environment.d/90-clirelay.conf` file or the Windows user environment. Other processes under your account can read it.
+* **Machine-wide** can expose the key to all users. Linux uses PolicyKit to update an existing regular `/etc/environment`. On Windows this option requires a process explicitly launched with administrator privileges. Only use it if necessary.
+* **Manage environment myself** leaves the variable untouched. Use this with an existing secret injector or if the keyring is unavailable.
+
+Restart Codex and sign out and back in to reload persistent variables. Linux environment.d applies to systemd user services. Some shells and graphical sessions use separate startup environments. Check that your launcher imports the user environment without printing the key. Conflicting variables in shell startup files, other drop-ins or Windows scopes can take precedence.
+
+## Privacy and recovery
+
+The system keyring holds session credentials and, when required, the previous Codex variable for restoration. Passwords are never persisted. SQLite contains usage, identifiers, preferences, alert suppression, integration metadata and up to 300 local activity entries. This database relies on user-directory permissions. Use disk encryption on shared devices. Sign-out deletes the session and scoped snapshot, selection, setup and suppression data. Device preferences, sanitized activity, backups and any retained Codex integration survive. Clear activity separately. A failed credential removal requires unlocking the keyring and retrying.
+
+See [architecture and recovery](docs/architecture.md), [HTTP contract](docs/api.md), and [building and packaging](docs/build.md). No compatible published release or live deployment is required for the test suite.

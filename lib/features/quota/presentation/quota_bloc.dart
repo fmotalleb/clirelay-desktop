@@ -48,6 +48,9 @@ class QuotaBloc extends Bloc<Object, QuotaState> {
        _schedule = initial,
        super(const QuotaState()) {
     on<Schedule>((schedule, emit) {
+      if (_schedule == schedule) {
+        return;
+      }
       final start = !_schedule.enabled && schedule.enabled;
       _schedule = schedule;
       _timer?.cancel();
@@ -87,6 +90,9 @@ class QuotaBloc extends Bloc<Object, QuotaState> {
         _failures = 0;
         emit(QuotaState(snapshot: snapshot, next: _plan()));
       } catch (e) {
+        if (isClosed) {
+          return;
+        }
         final failure = Failure.from(e);
         emit(
           state.copyWith(

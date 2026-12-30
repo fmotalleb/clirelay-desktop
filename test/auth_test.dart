@@ -120,6 +120,7 @@ void main() {
         await restarted.me();
         await restarted.models('private');
         await restarted.logout();
+        await portal.logout();
         expect(vault.value, isNull);
       },
     );

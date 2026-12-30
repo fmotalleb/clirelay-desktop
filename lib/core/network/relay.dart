@@ -37,6 +37,7 @@ String normalize(String input) {
       !{'http', 'https'}.contains(uri.scheme) ||
       uri.host.isEmpty ||
       uri.authority.contains('@') ||
+      RegExp(r'^[^:]+://[^/]*@').hasMatch(raw) ||
       uri.hasQuery ||
       uri.hasFragment ||
       RegExp(r'[\s\\]').hasMatch(raw) ||
@@ -44,11 +45,11 @@ String normalize(String input) {
       uri.port > 65535) {
     throw const Failure(Problem.url);
   }
-  return uri
-      .toString()
+  final path = uri.path
       .replaceFirst(RegExp(r'/+$'), '')
       .replaceFirst(RegExp(r'/manage(?:/apikey-lookup)?$'), '')
       .replaceFirst(RegExp(r'/+$'), '');
+  return '${uri.origin}$path';
 }
 
 class Relay {

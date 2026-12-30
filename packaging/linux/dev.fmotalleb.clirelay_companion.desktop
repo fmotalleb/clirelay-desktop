@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=CLIRelay Companion
+Comment=Monitor CLIRelay quotas and configure Codex
+Exec=/opt/clirelay-companion/clirelay_companion
+Icon=dev.fmotalleb.clirelay_companion
+StartupWMClass=dev.fmotalleb.clirelay_companion
+Terminal=false
+Categories=Development;Utility;

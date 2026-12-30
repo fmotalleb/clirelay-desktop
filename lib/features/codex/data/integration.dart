@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
+
 import 'package:path/path.dart' as p;
 
 import '../../../core/network/relay.dart';
@@ -34,7 +36,15 @@ abstract interface class Integration {
 }
 
 class CodexFiles implements Integration {
-  CodexFiles(this.home, this.db, this.keys, this.env, this.vault);
+  CodexFiles(
+    this.home,
+    this.db,
+    this.keys,
+    this.env,
+    this.vault, {
+    this.time = const Clock(),
+  });
+  final Clock time;
   final Directory home;
   final Database db;
   final KeyRepository keys;
@@ -133,7 +143,7 @@ class CodexFiles implements Integration {
       throw conflict;
     }
     final next = info.patch?.apply(info.original) ?? info.original;
-    final stamp = DateTime.now().microsecondsSinceEpoch.toString();
+    final stamp = time.now().microsecondsSinceEpoch.toString();
     await atomic(File('${config.path}.$stamp.bak'), current);
     final patchText = jsonEncode(info.patch);
     if (c != null) {

@@ -207,6 +207,10 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
   @override
   Future<void> notify(String message, String target) async {
     try {
+      if (Platform.isLinux) {
+        await _linuxNotification(message, target);
+        return;
+      }
       await localNotifier.setup(appName: 'CLIRelay Companion');
       final notification = LocalNotification(
         title: 'CLIRelay Companion',
@@ -218,5 +222,45 @@ class NativeDesktop with WindowListener, TrayListener implements Desktop {
     } catch (_) {
       throw const Failure(Problem.notification);
     }
+  }
+
+  final _targets = <int, String>{};
+  late final _bus = DBusClient.session();
+  static const _interface = 'org.freedesktop.Notifications';
+  late final _notifier = DBusRemoteObject(
+    _bus,
+    name: _interface,
+    path: DBusObjectPath('/org/freedesktop/Notifications'),
+  );
+  late final _actions =
+      DBusRemoteObjectSignalStream(
+        object: _notifier,
+        interface: _interface,
+        name: 'ActionInvoked',
+      ).listen((signal) {
+        final target = _targets.remove(signal.values.first.asUint32());
+        if (target != null) {
+          open(target);
+        }
+      });
+  late final _closed = DBusRemoteObjectSignalStream(
+    object: _notifier,
+    interface: _interface,
+    name: 'NotificationClosed',
+  ).listen((signal) => _targets.remove(signal.values.first.asUint32()));
+  Future<void> _linuxNotification(String message, String target) async {
+    _actions;
+    _closed;
+    final result = await _notifier.callMethod(_interface, 'Notify', [
+      const DBusString('CLIRelay Companion'),
+      const DBusUint32(0),
+      const DBusString('dialog-information'),
+      const DBusString('CLIRelay Companion'),
+      DBusString(message.replaceAll('&', '&amp;').replaceAll('<', '&lt;')),
+      DBusArray.string(['default', 'Open']),
+      DBusDict.stringVariant({}),
+      const DBusInt32(-1),
+    ], replySignature: DBusSignature('u'));
+    _targets[result.returnValues.single.asUint32()] = target;
   }
 }
