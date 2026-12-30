@@ -3,7 +3,21 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app.dart';
 import 'app/di/services.dart';
 
-void bootstrap() {
+Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(Companion(services: services()));
+  try {
+    runApp(Companion(services: await services()));
+  } catch (_) {
+    runApp(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Text(
+              'Unable to open local storage. Check your home directory permissions and restart.',
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
