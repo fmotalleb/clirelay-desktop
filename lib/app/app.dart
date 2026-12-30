@@ -36,6 +36,7 @@ import '../features/onboarding/presentation/setup.dart';
 import '../core/storage/database.dart';
 import 'theme/theme.dart';
 import 'router/routes.dart';
+import 'router/workspace_sidebar.dart';
 
 class Companion extends StatelessWidget {
   const Companion({super.key, required this.services});
@@ -149,17 +150,43 @@ class _WorkspaceState extends State<Workspace> {
   late final db = widget.services<Database>();
   late final scope = owner(widget.account);
   late final clock = widget.services<Clock>();
+  bool needsSetup = false;
   late final router = GoRouter(
-    initialLocation: Destination.overview.path,
+    initialLocation: needsSetup ? '/setup' : Destination.overview.path,
     routes: [
-      for (final d in Destination.values)
-        GoRoute(
-          path: d.path,
-          builder: (context, state) => UpdateFrame(child: _shell(context, d)),
-        ),
+      GoRoute(
+        path: '/:section',
+        pageBuilder: (context, state) {
+          final section = state.pathParameters['section'];
+          final destination = section == 'setup'
+              ? null
+              : Destination.values.asNameMap()[section] ?? Destination.overview;
+          // The pattern gives every section the same page key and Navigator route.
+          return NoTransitionPage<void>(
+            key: state.pageKey,
+            child: UpdateFrame(
+              child: Scaffold(
+                body: Row(
+                  children: [
+                    WorkspaceSidebar(
+                      username: widget.account.username,
+                      selected: destination,
+                    ),
+                    Expanded(
+                      child: _content(
+                        destination,
+                        focusKey: state.uri.queryParameters['focus'] == 'key',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     ],
   );
-  bool collapsed = false, setup = false;
   Selection? selection;
   late final desktop = widget.services<Desktop>();
   late final settings = widget.services<SettingsBloc>();
@@ -180,9 +207,7 @@ class _WorkspaceState extends State<Workspace> {
       case 'pause':
         settings.add((s) => s.copyWith(monitor: !s.monitor));
       default:
-        setState(() => setup = false);
         router.go(action == 'selected' ? '/overview?focus=key' : '/$action');
-        router.refresh();
     }
   });
   final ticks = StreamController<DateTime>.broadcast();
@@ -238,13 +263,15 @@ class _WorkspaceState extends State<Workspace> {
 
   Future<void> _load() async {
     final s = await db.read(scope, 'selection');
-    setup = await db.read(scope, 'setup') == null;
+    needsSetup = await db.read(scope, 'setup') == null;
     if (mounted) {
       setState(() => selection = Selection(id: s?['id'], model: s?['model']));
       // Mount the listeners before cached or very fast network results arrive.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          quota.add(settings.state.monitor || setup ? Poll.start : Poll.cache);
+          quota.add(
+            settings.state.monitor || needsSetup ? Poll.start : Poll.cache,
+          );
         }
       });
     }
@@ -252,8 +279,7 @@ class _WorkspaceState extends State<Workspace> {
 
   void finish() {
     db.put(scope, 'setup', {'done': true});
-    setState(() => setup = false);
-    router.go('/overview');
+    router.go(Destination.overview.path);
   }
 
   @override
@@ -329,237 +355,101 @@ class _WorkspaceState extends State<Workspace> {
     );
   }
 
-  Widget _shell(BuildContext context, Destination d) {
+  Widget _content(Destination? destination, {required bool focusKey}) {
     return StreamBuilder<DateTime>(
-      stream: d == Destination.overview || d == Destination.keys
+      stream:
+          destination == Destination.overview || destination == Destination.keys
           ? ticks.stream
           : null,
       builder: (context, tick) {
         final now = tick.data ?? clock.now();
         final prefs = context.watch<SettingsBloc>().state;
-        return StatefulBuilder(
-          builder: (context, local) {
-            final q = context.watch<QuotaBloc>().state;
-            final narrow = collapsed || MediaQuery.sizeOf(context).width < 920;
-            final theme = Theme.of(context);
-            return Scaffold(
-              body: Row(
+        final q = context.watch<QuotaBloc>().state;
+        final narrow = MediaQuery.sizeOf(context).width < 920;
+        final theme = Theme.of(context);
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1130),
+            child: SingleChildScrollView(
+              key: ValueKey((destination, focusKey)),
+              padding: EdgeInsets.all(narrow ? 20 : 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 18,
                 children: [
-                  Container(
-                    width: narrow ? 76 : 216,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      border: Border(
-                        right: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                      ),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 18,
-                    ),
-                    child: Material(
-                      color: theme.colorScheme.surface,
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (!narrow) ...[
-                                Image.asset('assets/app.png', width: 30),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      'CLIRelay',
-                                      style: theme.textTheme.titleLarge
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              IconButton(
-                                tooltip: 'Toggle sidebar',
-                                onPressed: () =>
-                                    local(() => collapsed = !collapsed),
-                                icon: const Icon(Icons.menu),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 28),
-                          for (final item in Destination.values)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Tooltip(
-                                message: item.label,
-                                child: narrow
-                                    ? IconButton(
-                                        isSelected: d == item && !setup,
-                                        icon: Icon(item.icon),
-                                        onPressed: () {
-                                          local(() => setup = false);
-                                          context.go(item.path);
-                                        },
-                                      )
-                                    : ListTile(
-                                        contentPadding: EdgeInsets.symmetric(
-                                          horizontal: narrow ? 14 : 16,
-                                        ),
-                                        selected: d == item && !setup,
-                                        selectedTileColor:
-                                            theme.colorScheme.primaryContainer,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                        ),
-                                        leading: Icon(item.icon),
-                                        title: narrow ? null : Text(item.label),
-                                        onTap: () {
-                                          local(() => setup = false);
-                                          context.go(item.path);
-                                        },
-                                      ),
-                              ),
+                  if (destination != null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            destination.label,
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
-                          const Spacer(),
-                          const Divider(),
-                          if (!narrow)
-                            ListTile(
-                              contentPadding: const EdgeInsets.all(6),
-                              title: Text(
-                                widget.account.username,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                q.error == null
-                                    ? 'Connected'
-                                    : 'Check connection',
-                              ),
-                            ),
-                          IconButton(
-                            onPressed: () => signOut(context),
-                            tooltip: 'Sign out',
-                            icon: const Icon(Icons.logout),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1130),
-                        child: SingleChildScrollView(
-                          key: ValueKey((setup, d)),
-                          padding: EdgeInsets.all(narrow ? 20 : 32),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 18,
-                            children: [
-                              if (!setup)
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        d.label,
-                                        style: theme.textTheme.headlineMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                    ),
-                                    if (q.busy)
-                                      const SizedBox.square(
-                                        dimension: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      ),
-                                    IconButton(
-                                      tooltip: 'Refresh now',
-                                      onPressed: q.busy
-                                          ? null
-                                          : () => context.read<QuotaBloc>().add(
-                                              Poll.refresh,
-                                            ),
-                                      icon: const Icon(Icons.refresh),
-                                    ),
-                                  ],
-                                ),
-                              if (!setup && d == Destination.overview)
-                                Row(
-                                  children: [
-                                    Icon(
-                                      q.error == null
-                                          ? Icons.sync
-                                          : Icons.sync_problem,
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        '${q.status}   ${q.next == null ? '' : '·   Next refresh in ${countdown(q.next!, now)}'}',
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => settings.add(
-                                        (s) => s.copyWith(monitor: !s.monitor),
-                                      ),
-                                      child: Text(
-                                        prefs.monitor ? 'Pause' : 'Resume',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              if (setup)
-                                Setup(widget.account, clock.now(), () {
-                                  finish();
-                                  local(() {});
-                                })
-                              else
-                                switch (d) {
-                                  Destination.overview => Dashboard(
-                                    now,
-                                    threshold: prefs.threshold,
-                                    focusKey:
-                                        GoRouterState.of(context)
-                                            .uri
-                                            .queryParameters['focus'] ==
-                                        'key',
-                                  ),
-                                  Destination.keys => KeysPage(
-                                    now,
-                                    threshold: prefs.threshold,
-                                  ),
-                                  Destination.activity => const ActivityPage(),
-                                  Destination.codex => CodexPage(
-                                    widget.account.base,
-                                  ),
-                                  Destination.settings => SettingsPage(
-                                    widget.account,
-                                    db,
-                                    desktop,
-                                    alerts,
-                                    widget.services<PackageInfo>().version,
-                                  ),
-                                },
-                            ],
                           ),
                         ),
-                      ),
+                        if (q.busy)
+                          const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        IconButton(
+                          tooltip: 'Refresh now',
+                          onPressed: q.busy
+                              ? null
+                              : () =>
+                                    context.read<QuotaBloc>().add(Poll.refresh),
+                          icon: const Icon(Icons.refresh),
+                        ),
+                      ],
                     ),
-                  ),
+                  if (destination == Destination.overview)
+                    Row(
+                      children: [
+                        Icon(
+                          q.error == null ? Icons.sync : Icons.sync_problem,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${q.status}   ${q.next == null ? '' : '·   Next refresh in ${countdown(q.next!, now)}'}',
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => settings.add(
+                            (s) => s.copyWith(monitor: !s.monitor),
+                          ),
+                          child: Text(prefs.monitor ? 'Pause' : 'Resume'),
+                        ),
+                      ],
+                    ),
+                  switch (destination) {
+                    null => Setup(widget.account, now, finish),
+                    Destination.overview => Dashboard(
+                      now,
+                      threshold: prefs.threshold,
+                      focusKey: focusKey,
+                    ),
+                    Destination.keys => KeysPage(
+                      now,
+                      threshold: prefs.threshold,
+                    ),
+                    Destination.activity => const ActivityPage(),
+                    Destination.codex => CodexPage(widget.account.base),
+                    Destination.settings => SettingsPage(
+                      widget.account,
+                      db,
+                      desktop,
+                      alerts,
+                      widget.services<PackageInfo>().version,
+                    ),
+                  },
                 ],
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );

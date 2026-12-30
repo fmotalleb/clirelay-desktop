@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:pub_semver/pub_semver.dart';
 
@@ -7,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:clirelay_companion/app/app.dart';
+import 'package:clirelay_companion/app/router/workspace_sidebar.dart';
 import 'package:clirelay_companion/core/errors/failure.dart';
 import 'package:clirelay_companion/core/storage/database.dart';
 import 'package:clirelay_companion/core/platform/desktop.dart';
@@ -53,7 +56,8 @@ void main() {
             codex = FakeFiles(),
             keys = FakeKeys();
         registerFallbackValue(const Preferences());
-        when(() => desktop.commands).thenAnswer((_) => const Stream.empty());
+        final commands = StreamController<String>.broadcast();
+        when(() => desktop.commands).thenAnswer((_) => commands.stream);
         when(() => desktop.available).thenReturn(false);
         when(() => desktop.update(any(), any())).thenAnswer((_) async {});
         when(() => desktop.notify(any(), any())).thenAnswer((_) async {});
@@ -136,7 +140,18 @@ void main() {
         }
         await tap(find.text('Sign in'));
         expect(find.text('Set up Companion'), findsOneWidget);
+        final sidebar = find.byType(WorkspaceSidebar);
+        final originalSidebar = tester.state(sidebar);
+        final originalRoute = ModalRoute.of(tester.element(sidebar))!;
+        final originalScaffold = tester.state(find.byType(Scaffold));
+        void expectSameWorkspace() {
+          expect(tester.state(sidebar), same(originalSidebar));
+          expect(tester.state(find.byType(Scaffold)), same(originalScaffold));
+          expect(ModalRoute.of(tester.element(sidebar)), same(originalRoute));
+        }
+
         await tap(find.text('Skip setup'));
+        expectSameWorkspace();
         expect(find.text('No account limits reported'), findsOneWidget);
         expect(find.text('Selected API key  ·  first'), findsOneWidget);
         when(portal.summary).thenAnswer(
@@ -150,14 +165,49 @@ void main() {
         when(portal.summary).thenThrow(const Failure(Problem.network));
         await tap(find.byTooltip('Refresh now'));
         expect(find.textContaining('Stale data'), findsOneWidget);
+        if (width >= 920) {
+          await tap(find.byTooltip('Toggle sidebar'));
+        }
+        await tester.tap(find.byTooltip('API Keys'));
+        await tester.pump();
+        expect(
+          find.byType(WorkspaceSidebar, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(find.text('Account quota remaining'), findsNothing);
+        await tester.pumpAndSettle();
+        expectSameWorkspace();
+        expect(find.text('CLIRelay'), findsNothing);
+        if (width >= 920) {
+          await tap(find.byTooltip('Toggle sidebar'));
+        }
         await tap(find.byTooltip('API Keys'));
+        expectSameWorkspace();
         await tap(find.text('Select'));
         await tap(find.text('Load models'));
         expect(find.textContaining('Newest available'), findsOneWidget);
+        await tap(find.byTooltip('Activity'));
+        expectSameWorkspace();
+        await tap(find.byTooltip('Codex'));
+        expectSameWorkspace();
         await tap(find.byTooltip('Settings'));
+        expectSameWorkspace();
         await tester.enterText(find.byType(TextFormField).first, '0');
         await tester.pumpAndSettle();
+        await tap(find.byTooltip('Settings'));
+        expectSameWorkspace();
         expect(find.text('Enter 1 to 1440 minutes'), findsOneWidget);
+        commands.add('selected');
+        await tester.pumpAndSettle();
+        expectSameWorkspace();
+        expect(
+          tester.getTopLeft(find.text('Selected API key  ·  second')).dy,
+          lessThan(tester.getTopLeft(find.text('Account quota remaining')).dy),
+        );
+        commands.add('settings');
+        await tester.pumpAndSettle();
+        expectSameWorkspace();
+        expect(find.text('Reauthenticate'), findsOneWidget);
         await tap(find.byTooltip('Sign out'));
         await tap(find.widgetWithText(FilledButton, 'Sign out'));
         expect(find.text('Sign in'), findsOneWidget);
@@ -166,6 +216,7 @@ void main() {
         verifyNever(() => releases.check(any(), any()));
         await tester.pumpWidget(const SizedBox());
         await tester.pumpAndSettle();
+        unawaited(commands.close());
         history.close();
         settings.close();
         await tester.pumpAndSettle();

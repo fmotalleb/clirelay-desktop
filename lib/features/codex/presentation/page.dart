@@ -77,6 +77,7 @@ class _CodexPageState extends State<CodexPage> {
                 onChanged: (v) => profile = v,
               ),
             DropdownButton<Exposure>(
+              isExpanded: true,
               value: exposure,
               items: const [
                 DropdownMenuItem(
