@@ -1,41 +1,26 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/widgets/components.dart';
+import '../../api_keys/presentation/keys_page.dart';
+import '../../api_keys/presentation/keys_bloc.dart';
+import '../../authentication/domain/auth.dart';
+import '../../clients/presentation/clients_page.dart';
+import '../../quota/presentation/quota_bloc.dart';
 import '../../settings/presentation/settings.dart';
 import '../../settings/presentation/settings_bloc.dart';
-import '../../clients/presentation/clients_page.dart';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:clirelay_companion/core/widgets/components.dart';
-
-import '../../api_keys/presentation/keys_page.dart';
-import '../../authentication/domain/auth.dart';
-import '../../quota/presentation/quota_bloc.dart';
-import '../../api_keys/presentation/keys_bloc.dart';
-
-class Setup extends StatefulWidget {
+class Setup extends StatelessWidget {
   const Setup(this.account, this.now, this.finish, {super.key});
+
   final Account account;
   final DateTime now;
   final VoidCallback finish;
-  @override
-  State<Setup> createState() => _SetupState();
-}
 
-class _SetupState extends State<Setup> {
-  int step = 0;
   @override
   Widget build(BuildContext context) {
-    final prefs = context.watch<SettingsBloc>().state;
-    final q = context.watch<QuotaBloc>().state;
-    final key = context.watch<KeysBloc>().state.id;
-    const labels = [
-      'Verify account',
-      'Select an API key',
-      'Optional client setup',
-      'Monitoring',
-      'Notification threshold',
-      'Startup preferences',
-      'Setup summary',
-    ];
+    final quota = context.watch<QuotaBloc>().state;
+    final settings = context.watch<SettingsBloc>().state;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
@@ -44,54 +29,87 @@ class _SetupState extends State<Setup> {
           'Set up Companion',
           style: Theme.of(context).textTheme.headlineMedium,
         ),
-        LinearProgressIndicator(value: (step + 1) / labels.length),
-        Text('${step + 1} of ${labels.length}    /    ${labels[step]}'),
-        if (step == 0)
-          Panel([
-            Text('${widget.account.username}   ·   ${widget.account.base}'),
-            if (q.error != null)
-              Notice(q.error.toString())
-            else
-              Text(
-                q.snapshot != null
-                    ? 'Connected to CLIRelay'
-                    : 'Checking account…',
-              ),
-          ]),
-        if (step == 1) KeysPage(widget.now),
-        if (step == 2) ClientsPage(widget.account.base, widget.now),
-        if (step == 3) const MonitoringPanel(),
-        if (step == 4) const NotificationPanel(),
-        if (step == 5) const Panel([StartupOptions()]),
-        if (step == labels.length - 1)
-          Panel([
+        Text(
+          'Choose an API key and your preferred defaults. You can change everything later.',
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        Panel([
+          SelectableText('${account.username}   ·   ${account.base}'),
+          if (quota.error != null)
+            Notice(quota.error.toString())
+          else
             Text(
-              'Monitoring   ${prefs.monitor ? '${prefs.minutes} min' : 'Off'}   ·   Threshold ${prefs.threshold}%   ·   Start at login ${prefs.startup ? 'on' : 'off'}',
+              quota.snapshot == null
+                  ? 'Checking account…'
+                  : 'Connected to CLIRelay',
             ),
-            Text('Account   ${widget.account.username}'),
-            Text('Key   ${key ?? 'None selected'}'),
-          ]),
+        ], title: 'Account'),
+        _KeySelection(now),
+        ExpansionTile(
+          leading: const Icon(Icons.apps_outlined),
+          title: const Text('Client integrations'),
+          subtitle: const Text('Optional · configure Codex or OpenCode now'),
+          shape: const Border(),
+          children: [ClientsPage(account.base, now)],
+        ),
+        const MonitoringPanel(),
+        const NotificationPanel(),
+        const Panel([StartupOptions()], title: 'Startup preferences'),
+        Panel([
+          Text(
+            'Monitoring   ${settings.monitor ? '${settings.minutes} min' : 'Off'}   ·   Threshold ${settings.threshold}%',
+          ),
+          Text(
+            'API key   ${context.watch<KeysBloc>().state.id ?? 'None selected'}',
+          ),
+        ], title: 'Ready to go'),
         Row(
           children: [
-            if (step > 0)
-              TextButton(
-                onPressed: () => setState(() => step--),
-                child: const Text('Back'),
-              ),
             const Spacer(),
-            TextButton(
-              onPressed: widget.finish,
-              child: const Text('Skip setup'),
-            ),
-            FilledButton(
-              onPressed: step == labels.length - 1
-                  ? widget.finish
-                  : () => setState(() => step++),
-              child: Text(step == labels.length - 1 ? 'Finish' : 'Next'),
-            ),
+            TextButton(onPressed: finish, child: const Text('Skip setup')),
+            FilledButton(onPressed: finish, child: const Text('Finish setup')),
           ],
         ),
       ],
     );
+  }
+}
+
+class _KeySelection extends StatelessWidget {
+  const _KeySelection(this.now);
+
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final quota = context.watch<QuotaBloc>().state;
+    final keys = context.watch<KeysBloc>();
+    final snapshot = quota.snapshot;
+    final id = snapshot?.active(keys.state.id, now)?.id;
+    final active = [
+      if (snapshot != null)
+        for (final key in snapshot.keys)
+          if (key.active(now)) key.id,
+    ];
+    return Panel([
+      if (active.isEmpty)
+        Notice(
+          quota.busy
+              ? 'Loading API keys…'
+              : 'No active API keys are available for this account.',
+        )
+      else
+        DropdownButton<String>(
+          isExpanded: true,
+          value: id,
+          hint: const Text('Choose an active API key'),
+          items: [
+            for (final key in active)
+              DropdownMenuItem(value: key, child: Text(key)),
+          ],
+          onChanged: (value) => keys.add(Select(snapshot!, value)),
+        ),
+      if (id != null) const ModelPicker(),
+    ], title: 'API key and models');
   }
 }
