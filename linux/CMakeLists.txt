@@ -73,6 +73,26 @@ set_target_properties(${BINARY_NAME}
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
+# CMake persists pkg-config results between configure runs. A temporary
+# dependency prefix can disappear while its cached libsecret paths remain,
+# leaving flutter_secure_storage_linux with an invalid imported target. Clear
+# that cache so the plugin can discover the current system package again.
+if(DEFINED LIBSECRET_INCLUDE_DIRS)
+  set(_libsecret_cache_invalid FALSE)
+  foreach(_include_dir IN LISTS LIBSECRET_INCLUDE_DIRS)
+    if(NOT EXISTS "${_include_dir}")
+      set(_libsecret_cache_invalid TRUE)
+    endif()
+  endforeach()
+  if(_libsecret_cache_invalid)
+    get_cmake_property(_cache_variables CACHE_VARIABLES)
+    foreach(_cache_variable IN LISTS _cache_variables)
+      if(_cache_variable MATCHES "^LIBSECRET_")
+        unset(${_cache_variable} CACHE)
+      endif()
+    endforeach()
+  endif()
+endif()
 include(flutter/generated_plugins.cmake)
 
 

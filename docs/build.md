@@ -15,6 +15,8 @@ flutter build linux --release --no-pub
 bash packaging/linux/build.sh
 ```
 
+If CMake reports an include path under a deleted temporary directory such as `/tmp/relay-deps`, remove the generated `build/linux` directory and rerun the build. The project also invalidates stale libsecret pkg-config cache entries during reconfiguration. The `libsecret-1-dev` package must still be installed on the host.
+
 Use the same package for Debian and Ubuntu. Install with `sudo apt install ./build/packages/clirelay-companion-linux-amd64.deb` on AMD64. The package installs the Flutter bundle in /opt/clirelay-companion and a desktop launcher. Use an unlocked Secret Service keyring and a session D-Bus. A deb-compatible graphical package handler is needed for the in-app install action. The packaging script reads the version from the built app and the minimum glibc version from its binaries. Building on a newer distribution can make local packages incompatible with older hosts.
 
 ### Linux tray restore check
