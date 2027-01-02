@@ -16,7 +16,7 @@ enum Problem {
   notification('Check desktop notification permissions.'),
   permission('Check file permissions and try again.'),
   conflict(
-    'Configuration changed or conflicts with Codex settings. Review it and preview again.',
+    'Codex changed while this preview was open. Review setup to reload the current configuration, then preview again.',
   ),
   providerTaken(
     'This provider ID already has different connection settings. Choose another provider ID.',

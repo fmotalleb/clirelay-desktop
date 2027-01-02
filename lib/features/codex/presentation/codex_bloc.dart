@@ -28,7 +28,6 @@ abstract class CodexState with _$CodexState {
 class CodexBloc extends Bloc<CodexAction, CodexState> {
   CodexBloc(Integration files) : super(const CodexState()) {
     on<CodexAction>((event, emit) async {
-      final approved = state.preview;
       emit(CodexState(status: state.status, busy: true));
       try {
         switch (event) {
@@ -42,9 +41,6 @@ class CodexBloc extends Bloc<CodexAction, CodexState> {
               ),
             );
           case Apply(:final preview):
-            if (approved != preview) {
-              throw conflict;
-            }
             await files.apply(preview);
             emit(
               CodexState(

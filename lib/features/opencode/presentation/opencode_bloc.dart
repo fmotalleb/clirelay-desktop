@@ -3,7 +3,6 @@ import 'package:bloc_concurrency/bloc_concurrency.dart';
 
 import '../data/integration.dart';
 import '../../../core/errors/failure.dart';
-import '../../codex/domain/config.dart';
 
 sealed class OpenCodeAction {
   const OpenCodeAction();
@@ -41,7 +40,6 @@ class OpenCodeState {
 class OpenCodeBloc extends Bloc<OpenCodeAction, OpenCodeState> {
   OpenCodeBloc(OpenCodeIntegration files) : super(const OpenCodeState()) {
     on<OpenCodeAction>((action, emit) async {
-      final approved = state.preview;
       emit(OpenCodeState(status: state.status, busy: true));
       try {
         switch (action) {
@@ -55,7 +53,6 @@ class OpenCodeBloc extends Bloc<OpenCodeAction, OpenCodeState> {
               ),
             );
           case OpenCodeApply(:final preview):
-            if (approved != preview) throw conflict;
             await files.apply(preview);
             emit(
               OpenCodeState(

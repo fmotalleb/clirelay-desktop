@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:clirelay_companion/core/widgets/components.dart';
 
+import '../../../core/errors/failure.dart';
 import '../../api_keys/presentation/keys_page.dart';
 import '../../api_keys/presentation/keys_bloc.dart';
 import '../../quota/presentation/quota_bloc.dart';
@@ -33,6 +34,9 @@ class _CodexPageState extends State<CodexPage> {
     final managed = status?.managed;
     return BlocListener<CodexBloc, CodexState>(
       listener: (context, state) async {
+        if (state.error?.problem == Problem.conflict && mounted) {
+          setState(() => editing = false);
+        }
         if (state.result != null) setState(() => editing = false);
         if (state.preview case final preview?) {
           final change = preview.change;
@@ -98,7 +102,11 @@ class _CodexPageState extends State<CodexPage> {
                           : () => setState(() => editing = true),
                       icon: const Icon(Icons.tune),
                       label: Text(
-                        managed == null ? 'Set up Codex' : 'Set up again',
+                        state.error?.problem == Problem.conflict
+                            ? 'Review setup'
+                            : managed == null
+                            ? 'Set up Codex'
+                            : 'Set up again',
                       ),
                     ),
                   if (managed != null)
