@@ -6,7 +6,7 @@ A Flutter desktop client for CLIRelay portal users on Linux and Windows. Compani
 
 1. Download a package from [GitHub Releases](https://github.com/fmotalleb/clirelay-desktop/releases). Choose the AMD64 `.deb` for Debian or Ubuntu, the unsigned Windows MSI for all users, or the Windows EXE for your own account. For [local development](docs/build.md), run `flutter run -d linux` or `flutter run -d windows` from a prepared checkout.
 2. Enter your HTTPS portal address, username and password. Clear **Save session in system keyring** for a session-only login. HTTP requires confirmation because the network can see credentials and usage.
-3. Check your account and choose an active API key. **Load models** requests its secret and passes it to the deployment's model gateway. The list suggests the newest model. Copying or revealing a secret requires separate confirmation. Clipboard managers may retain copies.
+3. Check your account and choose an active API key. The model picker automatically requests the key's secret and passes it to the deployment's model gateway. The list suggests the newest model. Copying or revealing a secret requires separate confirmation. Clipboard managers may retain copies.
 4. Set the monitoring interval, alert threshold, login and tray preferences. Defaults are five minutes and 15%. The Overview shows the lowest remaining account allowance, including account model rules. Key limits appear separately. Missing reset times mean the server supplied no countdown.
 5. Use **Activity** to review recovery, configuration, update and notification events. Use **Quit Companion** in Settings or **Quit** in the tray to stop monitoring.
 
@@ -26,18 +26,24 @@ Choose **Download** to fetch the installer. After SHA-256 verification, choose *
 
 ## Clients
 
-The **Clients** section currently supports Codex CLI and Desktop.
+The **Clients** section supports Codex CLI, Codex Desktop and OpenCode.
+
+### OpenCode
+
+Open **Clients** → **OpenCode** and choose **Set up OpenCode** or **Update OpenCode**. Choose an active API key and the form loads the available models from that key's OpenAI-compatible `/v1/models` endpoint. Applying setup writes the provider endpoint and the complete model list to OpenCode's global `opencode.json` or `opencode.jsonc` configuration while preserving its other settings. Run **Update OpenCode** again whenever the relay model list changes.
+
+The provider uses `CLIRELAY_API_KEY` so the key is not stored in OpenCode's configuration. Choose User environment to let Companion manage the variable, or Manage environment myself to set it before starting OpenCode.
 
 ### Codex
 
-Open **Clients** → **Codex** and choose **Set up Codex** or **Set up again**. Select an active key and load models directly in the form. Repeat setup starts with your existing integration settings. Choosing a different key or model here leaves the dashboard selection unchanged. CLI mode creates a named profile, Desktop changes root defaults, and Both applies both changes. Desktop uses the shared root settings where the installed version supports them.
+Open **Clients** → **Codex** and choose **Set up Codex** or **Set up again**. The form automatically loads the models available to the selected key. Applying setup writes that list to a Codex model catalog. CLI mode sets it on the named profile, Desktop sets it in the shared root configuration, and Both sets it in both places. To update the Codex catalog after the gateway list changes, run setup again. Choosing a different key or model here leaves the dashboard selection unchanged.
 
 The provider and profile default to `clirelay`. Companion reuses an existing provider when its relay endpoint and authentication settings match the standard setup. The preview identifies the provider and its settings stay intact. If the provider is incompatible or a CLI profile is already taken, the form suggests a free name such as `clirelay-2`. Use the profile name shown in the form when running the CLI, for example `codex --profile clirelay-2`.
 
 Review the provider, model, environment scope and replacement warning before confirming. Switching a selection in Companion does not rewrite Codex. A saved integration remains independent of the portal session.
 
 * **Restore previous settings** removes Companion’s changes and brings back the settings from before the first setup, even after multiple reconfigurations. Use this before changing environment scope.
-* **Restore Codex defaults** removes the Companion integration if present and clears the root `model`, `model_provider`, `profile` and `openai_base_url` overrides. It also works on manually configured files. Other providers, named profiles, projects, sign-in data and unrelated settings are preserved.
+* **Restore Codex defaults** removes the Companion integration if present and clears the root `model`, `model_provider`, `model_catalog_json`, `profile` and `openai_base_url` overrides. It also works on manually configured files. Other providers, named profiles, projects, sign-in data and unrelated settings are preserved.
 
 Both options show a preview and save a private backup when confirmed. If Companion managed the environment variable, both restore its original value. Neither requires an active relay key.
 

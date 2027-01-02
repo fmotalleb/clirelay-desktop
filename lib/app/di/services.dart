@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../features/updates/data/releases.dart';
 import '../../features/codex/data/integration.dart';
 import '../../features/codex/data/environment.dart';
+import '../../features/opencode/data/integration.dart';
 import '../../core/platform/desktop.dart';
 import '../../features/activity/presentation/activity.dart';
 import '../../features/notifications/data/notifications.dart';
@@ -54,6 +55,9 @@ Future<GetIt> services() async {
         SystemEnvironment(),
         const Keyring(),
       ),
+    )
+    ..registerSingleton<OpenCodeIntegration>(
+      OpenCodeFiles(opencodeDirectory(), keys, SystemEnvironment()),
     )
     ..registerSingleton<KeyRepository>(keys);
 }

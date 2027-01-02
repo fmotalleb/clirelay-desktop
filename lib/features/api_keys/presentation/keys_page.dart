@@ -125,6 +125,27 @@ class ModelPicker extends StatelessWidget {
   const ModelPicker({super.key});
   @override
   Widget build(BuildContext context) {
+    final bloc = context.watch<KeysBloc>();
+    return _ModelPicker(key: ValueKey((bloc, bloc.state.id)));
+  }
+}
+
+class _ModelPicker extends StatefulWidget {
+  const _ModelPicker({super.key});
+
+  @override
+  State<_ModelPicker> createState() => _ModelPickerState();
+}
+
+class _ModelPickerState extends State<_ModelPicker> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<KeysBloc>().add(const Discover());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final bloc = context.watch<KeysBloc>(), state = bloc.state;
     return Panel([
       Row(
@@ -139,7 +160,7 @@ class ModelPicker extends StatelessWidget {
             onPressed: state.id == null || state.loading
                 ? null
                 : () => bloc.add(const Discover()),
-            child: Text(state.loading ? 'Checking…' : 'Load models'),
+            child: Text(state.loading ? 'Checking…' : 'Refresh models'),
           ),
         ],
       ),
@@ -164,10 +185,8 @@ class ModelPicker extends StatelessWidget {
         ),
       if (state.models.isNotEmpty)
         Text('Newest available   ${state.models.first}')
-      else if (state.model != null)
-        Text('Last selected   ${state.model}')
-      else
-        const Text('Load models using this key to check gateway access.'),
+      else if (!state.loading && state.error == null)
+        const Text('No models available for this key.'),
     ]);
   }
 }

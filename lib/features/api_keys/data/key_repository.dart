@@ -37,7 +37,10 @@ List<String> sortModels(List<Json> data) {
 abstract interface class KeyRepository {
   Future<String> reveal(String id);
   Future<List<String>> models(String id);
-  Future<String> verify(String id, String model);
+  Future<({String secret, List<String> models})> verify(
+    String id,
+    String model,
+  );
 }
 
 class LiveKeys implements KeyRepository {
@@ -58,11 +61,15 @@ class LiveKeys implements KeyRepository {
   Future<List<String>> models(String id) async =>
       sortModels(await api.models(await reveal(id)));
   @override
-  Future<String> verify(String id, String model) async {
+  Future<({String secret, List<String> models})> verify(
+    String id,
+    String model,
+  ) async {
     final secret = await reveal(id);
-    if (!sortModels(await api.models(secret)).contains(model)) {
+    final models = sortModels(await api.models(secret));
+    if (!models.contains(model)) {
       throw const Failure(Problem.key);
     }
-    return secret;
+    return (secret: secret, models: models);
   }
 }

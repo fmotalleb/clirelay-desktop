@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -71,8 +72,9 @@ requires_openai_auth = false
       final db = Database(NativeDatabase.memory());
       addTearDown(db.close);
       final keys = Keys();
-      when(() => keys.verify('id', 'new'))
-          .thenAnswer((_) async => 'test-key-secret');
+      when(() => keys.verify('id', 'new')).thenAnswer(
+        (_) async => (secret: 'test-key-secret', models: ['new', 'other']),
+      );
       final env = Variables();
       final service = CodexFiles(dir, db, keys, env, MemoryVault());
       const original = 'model_provider = "clirelay"\n$old$provider';
@@ -100,6 +102,16 @@ requires_openai_auth = false
         final current = await service.config.readAsString();
         expect(current, contains(provider));
         final parsed = parseConfig(current);
+        final catalogPath = mode == Mode.cli
+            ? parsed['profiles']['clirelay']['model_catalog_json'] as String
+            : parsed['model_catalog_json'] as String;
+        final catalog = await File(catalogPath).readAsString();
+        expect(catalog, isNot(contains('test-key-secret')));
+        expect((jsonDecode(catalog)['models'] as List).map((m) => m['slug']), [
+          'new',
+          'other',
+        ]);
+        if (mode == Mode.cli) expect(parsed['model_catalog_json'], isNull);
         expect(parsed['model'], mode == Mode.cli ? 'old' : 'new');
         expect(
           parsed['profiles']?['clirelay']?['model'],
@@ -167,7 +179,8 @@ requires_openai_auth = false
     final db = Database(NativeDatabase.memory());
     addTearDown(db.close);
     final keys = Keys();
-    when(() => keys.verify('id', 'new')).thenAnswer((_) async => 'private');
+    when(() => keys.verify('id', 'new'))
+        .thenAnswer((_) async => (secret: 'private', models: ['new']));
     final env = Variables();
     final service = CodexFiles(dir, db, keys, env, MemoryVault());
     await service.config.writeAsString(old);
@@ -264,9 +277,10 @@ requires_openai_auth = false
         final db = Database(NativeDatabase.memory());
         addTearDown(db.close);
         final keys = Keys();
-        when(() => keys.verify('id', 'new')).thenAnswer((_) async => 'private');
+        when(() => keys.verify('id', 'new'))
+            .thenAnswer((_) async => (secret: 'private', models: ['new']));
         when(() => keys.verify('other', 'fast'))
-            .thenAnswer((_) async => 'replacement');
+            .thenAnswer((_) async => (secret: 'replacement', models: ['fast']));
         final env = Variables();
         final vault = MemoryVault();
         final service = CodexFiles(dir, db, keys, env, vault);

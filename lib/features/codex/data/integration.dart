@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/network/relay.dart';
 import '../../../core/storage/vault.dart';
 import '../../../core/storage/database.dart';
+import '../domain/catalog.dart';
 import '../domain/config.dart';
 import '../../api_keys/data/key_repository.dart';
 import 'environment.dart';
@@ -60,6 +61,7 @@ typedef Preview = ({
   String variable,
   CodexChange change,
   String? installation,
+  String stamp,
 });
 
 abstract interface class Integration {
@@ -149,7 +151,7 @@ class CodexFiles implements Integration {
       String summary,
     })
   >
-  _plan(String current, CodexChange change) async {
+  _plan(String current, CodexChange change, {String? catalog}) async {
     final meta = await metadata;
     final choice = change is Configure ? change.choice : null;
     if (change == Restore.previous && meta == null) throw conflict;
@@ -167,7 +169,7 @@ class CodexFiles implements Integration {
     final String next, summary;
     switch (change) {
       case Configure(:final choice):
-        patch = Patch.plan(original, choice);
+        patch = Patch.plan(original, choice, catalog: catalog);
         next = patch.apply(original);
         summary = [
           'API key ID · ${choice.id}',
@@ -200,11 +202,17 @@ class CodexFiles implements Integration {
 
   @override
   Future<Preview> preview(CodexChange change) async {
+    final stamp = time.now().microsecondsSinceEpoch.toString();
+    File? catalog;
+    String models = '';
     if (change case Configure(:final choice)) {
-      await keys.verify(choice.id, choice.model);
+      final verified = await keys.verify(choice.id, choice.model);
+      models =
+          '\nCodex model list · ${verified.models.length} models from this API key.';
+      catalog = _catalog(stamp);
     }
     final current = await content(config);
-    final info = await _plan(current, change);
+    final info = await _plan(current, change, catalog: catalog?.path);
     final variable = switch (change) {
       Configure() when info.scope == Exposure.external =>
         'Set CLIRELAY_API_KEY yourself before starting Codex.',
@@ -218,22 +226,31 @@ class CodexFiles implements Integration {
     };
     return (
       text:
-          '${info.summary}\n$variable\nA private backup will be saved in ${home.path}.',
+          '${info.summary}$models\n$variable\nA private backup will be saved in ${home.path}.',
       before: digest(current),
       variable: digest(info.prior),
       change: change,
       installation: info.meta?['backup'] as String?,
+      stamp: stamp,
     );
   }
+
+  // Keep generation-specific catalogs so config backups remain usable.
+  File _catalog(String stamp) =>
+      File(p.join(home.absolute.path, '.clirelay-$stamp.models.json'));
 
   @override
   Future<void> apply(Preview preview) async {
     final change = preview.change;
     final c = change is Configure ? change.choice : null;
-    final key = c == null ? null : await keys.verify(c.id, c.model);
+    final verified = c == null ? null : await keys.verify(c.id, c.model);
+    final stamp = c == null
+        ? time.now().microsecondsSinceEpoch.toString()
+        : preview.stamp;
+    final catalog = c == null ? null : _catalog(stamp);
     final current = await content(config);
     if (digest(current) != preview.before) throw conflict;
-    final info = await _plan(current, change);
+    final info = await _plan(current, change, catalog: catalog?.path);
     if (digest(info.prior) != preview.variable ||
         info.meta?['backup'] != preview.installation) {
       throw conflict;
@@ -242,14 +259,14 @@ class CodexFiles implements Integration {
     if (change == Restore.defaults && info.meta == null && current == next) {
       return;
     }
-    final stamp = time.now().microsecondsSinceEpoch.toString();
     await atomic(File('${config.path}.$stamp.bak'), current);
     final patchText = jsonEncode(info.patch);
     if (c != null) {
       await atomic(File(p.join(home.path, '.clirelay-$stamp.json')), patchText);
+      await atomic(catalog!, modelCatalog(verified!.models), expected: '');
     }
     final external = info.scope == Exposure.external;
-    String? value = external ? null : key;
+    String? value = external ? null : verified?.secret;
     if (!external) {
       if (c == null) {
         final saved = await vault.read(slot);

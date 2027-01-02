@@ -277,8 +277,10 @@ class _SetupFormState extends State<_SetupForm> {
                 onPressed:
                     state.busy ||
                         selection.loading ||
+                        selection.error != null ||
                         id == null ||
-                        model == null
+                        model == null ||
+                        !selection.models.contains(model)
                     ? null
                     : () => bloc.add(
                         Prepare(

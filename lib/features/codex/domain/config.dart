@@ -29,7 +29,13 @@ final class Configure extends CodexChange {
 
 enum Restore implements CodexChange { previous, defaults }
 
-const routingKeys = {'model', 'model_provider', 'profile', 'openai_base_url'};
+const routingKeys = {
+  'model',
+  'model_provider',
+  'model_catalog_json',
+  'profile',
+  'openai_base_url',
+};
 
 const conflict = Failure(Problem.conflict);
 Map<String, dynamic> parseConfig(String text) {
@@ -120,11 +126,11 @@ class Patch {
   );
   static const marker = '# CLIRelay Companion';
   static final assignment = RegExp(
-    r'''^[ \t]*(model_provider|model)[ \t]*=[ \t]*("[^"\r\n]*"|'[^'\r\n]*')[ \t]*(?:#[^\r\n]*)?\r?$''',
+    r'''^[ \t]*(model_provider|model|model_catalog_json)[ \t]*=[ \t]*("(?:\\.|[^"\\\r\n])*"|'[^'\r\n]*')[ \t]*(?:#[^\r\n]*)?\r?$''',
     multiLine: true,
   );
   static String reserved(String key) => '$marker saved $key';
-  static Patch plan(String text, Choice c) {
+  static Patch plan(String text, Choice c, {String? catalog}) {
     final config = parseConfig(text);
     if (text.contains(marker)) {
       throw conflict;
@@ -143,12 +149,17 @@ class Patch {
     }
     final root = <String, String>{};
     final settings =
-        'model_provider = ${jsonEncode(c.provider)}\nmodel = ${jsonEncode(c.model)}\n';
+        'model_provider = ${jsonEncode(c.provider)}\nmodel = ${jsonEncode(c.model)}\n'
+        '${catalog == null ? '' : 'model_catalog_json = ${jsonEncode(catalog)}\n'}';
     if (c.mode != Mode.cli) {
       final firstTable =
           RegExp(r'^[ \t]*\[', multiLine: true).firstMatch(text)?.start ??
           text.length;
-      for (final key in ['model_provider', 'model']) {
+      for (final key in [
+        'model_provider',
+        'model',
+        if (catalog != null) 'model_catalog_json',
+      ]) {
         if (!config.containsKey(key)) {
           continue;
         }

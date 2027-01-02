@@ -7,6 +7,8 @@ import '../features/updates/presentation/update_banner.dart';
 import '../features/codex/presentation/codex_bloc.dart';
 import '../features/clients/presentation/clients_page.dart';
 import '../features/codex/data/integration.dart';
+import '../features/opencode/presentation/opencode_bloc.dart';
+import '../features/opencode/data/integration.dart';
 
 import 'dart:async';
 
@@ -314,6 +316,9 @@ class _WorkspaceState extends State<Workspace> {
         ),
         BlocProvider.value(value: quota),
         BlocProvider(create: (_) => CodexBloc(widget.services<Integration>())),
+        BlocProvider(
+          create: (_) => OpenCodeBloc(widget.services<OpenCodeIntegration>()),
+        ),
       ],
       child: MultiBlocListener(
         listeners: [

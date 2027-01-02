@@ -20,6 +20,7 @@ import 'package:clirelay_companion/features/notifications/data/notifications.dar
 import 'package:clirelay_companion/features/settings/presentation/settings_bloc.dart';
 import 'package:clirelay_companion/features/codex/data/integration.dart';
 import 'package:clirelay_companion/features/codex/domain/config.dart';
+import 'package:clirelay_companion/features/opencode/data/integration.dart';
 import 'package:clirelay_companion/features/updates/data/releases.dart';
 
 class TestDatabase extends Mock implements Database {}
@@ -56,6 +57,7 @@ class FakeFiles implements Integration {
     before: '',
     variable: '',
     installation: null,
+    stamp: '',
   );
 
   @override
@@ -71,6 +73,24 @@ class FakeFiles implements Integration {
 class FakeReleases extends Mock implements Releases {}
 
 class FakeKeys extends Mock implements KeyRepository {}
+
+class FakeOpenCode implements OpenCodeIntegration {
+  @override
+  Future<OpenCodeStatus> inspect() async =>
+      const OpenCodeStatus('/test/opencode.json');
+
+  @override
+  Future<OpenCodePreview> preview(OpenCodeChoice choice) async => (
+    text: 'Example preview',
+    before: '',
+    variable: '',
+    choice: choice,
+    next: '',
+  );
+
+  @override
+  Future<void> apply(OpenCodePreview preview) async {}
+}
 
 void main() {
   for (final width in [720.0, 1200.0]) {
@@ -114,6 +134,8 @@ void main() {
           ],
         );
         when(portal.summary).thenAnswer((_) async => {'found': true});
+        when(() => keys.models('first'))
+            .thenAnswer((_) async => ['custom-model']);
         when(() => keys.models('second'))
             .thenAnswer((_) async => ['newest', 'old']);
         final releases = FakeReleases();
@@ -133,6 +155,7 @@ void main() {
           ..registerSingleton<Desktop>(desktop)
           ..registerSingleton<KeyRepository>(keys)
           ..registerSingleton<Integration>(codex)
+          ..registerSingleton<OpenCodeIntegration>(FakeOpenCode())
           ..registerSingleton<Releases>(releases)
           ..registerSingleton<Clock>(clock)
           ..registerSingleton<Database>(db)
@@ -243,8 +266,10 @@ void main() {
         await tap(find.byTooltip('API Keys'));
         expectSameWorkspace();
         await tap(find.text('Select'));
-        await tap(find.text('Load models'));
-        expect(find.textContaining('Newest available'), findsOneWidget);
+        expect(
+          find.textContaining('Newest available   newest'),
+          findsOneWidget,
+        );
         await tap(find.byTooltip('Activity'));
         expectSameWorkspace();
         expect(find.byTooltip('Codex'), findsNothing);
@@ -261,7 +286,7 @@ void main() {
         expect(find.text('gateway'), findsOneWidget);
         expect(find.text('work'), findsOneWidget);
         expect(
-          find.textContaining('Last selected   custom-model'),
+          find.textContaining('Newest available   custom-model'),
           findsOneWidget,
         );
         await tap(find.text('Preview changes'));
@@ -270,7 +295,10 @@ void main() {
         expect(codex.applied, isEmpty);
         await tap(find.byType(DropdownButton<String>));
         await tap(find.text('second').last);
-        await tap(find.text('Load models'));
+        expect(
+          find.textContaining('Newest available   newest'),
+          findsOneWidget,
+        );
         await tap(find.text('Preview changes'));
         await tap(find.text('Apply changes'));
         expect(codex.managed?.id, 'second');
